@@ -21,6 +21,7 @@ import {
     retryQrConnect,
     checkQrNow
 } from './ui/discordRPCUI.js';
+import { showCreditsOverlay } from './ui/creditsUI.js';
 
 export default function resolveCommand(cmd, _) {
     // resolveCommand function is pretty OP, it can do from opening modals, changing client settings and way more.
@@ -362,6 +363,9 @@ function customAction(action, parameters) {
             break;
         case 'DISCORD_QR_CHECK':
             checkQrNow();
+            break;
+        case 'SHOW_CREDITS':
+            showCreditsOverlay();
             break;
         case 'SCREEN_OFF':
             for (const child of document.body.children) {

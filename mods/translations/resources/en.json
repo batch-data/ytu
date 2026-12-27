@@ -321,6 +321,10 @@
                 "qrTryAgain": "Show a New QR Code",
                 "qrTryAgainSubtitle": "Try connecting Discord again",
                 "qrScanShort": "Scan with your phone to link Discord to \"{{profile}}\"."
+            },
+            "credits": {
+                "title": "Credits",
+                "subtitle": "YouTube Unchanged team & thanks"
             }
         },
         "ttSettings": {

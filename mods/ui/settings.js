@@ -854,6 +854,17 @@ export default function modernUI(update, parameters) {
                 }
             ]
         },
+        {
+            name: t('settings.options.credits.title'),
+            icon: 'STAR',
+            value: null,
+            action: {
+                customAction: {
+                    action: 'SHOW_CREDITS',
+                    parameters: {}
+                }
+            }
+        },
         window.YOUTUBE_UNCHANGED_UPDATE_REPO && window.h5vcc && window.h5vcc.tizentube ?
             {
                 name: t('settings.options.updater.title'),

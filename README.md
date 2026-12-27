@@ -26,15 +26,14 @@
 Download from the [v2.0.3-ytu release](https://github.com/batch-data/ytu/releases/tag/v2.0.3-ytu):
 
 - **Mi Box S (1st gen / 32-bit ARM Android TV):** [`YouTube-Unchanged-MiBoxS.apk`](https://github.com/batch-data/ytu/releases/latest/download/YouTube-Unchanged-MiBoxS.apk)
-- **Companion app (required on Android TV for Discord Rich Presence):** [`YouTube-Unchanged-Companion.apk`](https://github.com/batch-data/ytu/releases/latest/download/YouTube-Unchanged-Companion.apk)
 - **64-bit ARM Android TV:** [`YouTube-Unchanged-MiBoxS-arm64.apk`](https://github.com/batch-data/ytu/releases/latest/download/YouTube-Unchanged-MiBoxS-arm64.apk)
 
-This is patched TizenTube Cobalt with YouTube Unchanged branding, loading this fork's `dist/userScript.js` via jsDelivr. On Android TV, install the Companion app too: it runs the local Discord Rich Presence service on `127.0.0.1:8100` and polls the phone QR login relay (YouTube TV's CSP blocks direct Discord access from the Cobalt page).
+This is patched TizenTube Cobalt with YouTube Unchanged branding, loading this fork's `dist/userScript.js` via jsDelivr. Everything is built into this single APK: the local Discord Rich Presence service (port `127.0.0.1:8100`), the phone QR login relay and the automatic gateway — no separate companion app needed.
 
 1. Uninstall the official TizenTube Cobalt (different signing key; its app data is not kept).
 2. In your Discord application → OAuth2 → Redirects, add **`https://batch-data.github.io/ytu/oauth.html`** (for the phone QR login).
-3. On the Mi Box, install and open **`YouTube-Unchanged-Companion.apk`** (the local Discord service; keep it installed).
-4. Then open YouTube Unchanged → Settings → Discord Rich Presence → Discord Account → Connect Discord Account. A QR code appears on the TV; scan it with your phone, approve the Discord login on your phone, and the TV connects automatically.
+3. Install `YouTube-Unchanged-MiBoxS.apk` on the Mi Box (no extra app required).
+4. Open YouTube Unchanged → Settings → YouTube Unchanged Settings → Discord Rich Presence → Discord Account → Connect Discord Account. A QR code appears on the TV; scan it with your phone, approve the Discord login on your phone, and the TV connects automatically.
 
 
 ## 📥 Installation / Updating
@@ -52,9 +51,13 @@ See the [Installation Guide](docs/README.md).
 
 ## 🙏 Credits
 
-- [TizenTube](https://github.com/reisxd/TizenTube) by [Reis Can (reisxd)](https://github.com/reisxd) and contributors — this project is a personal fork of their work.
+- **DeepSeek V4.1 Flash** — AI development assistant: Discord Rich Presence, Android TV / Mi Box S port, embedded service, rebranding, optimizations and fixes.
+- **batch-data (Fath)** — project owner & commissioner: idea, Discord application setup, logo/header/banner artwork, Tizen & Mi Box S testing and direction.
+- [TizenTube](https://github.com/reisxd/TizenTube) by [Reis Can (reisxd)](https://github.com/reisxd) and contributors — the base project this personal fork is built on.
 - Discord Rich Presence behaviour is modelled after the [YouTube Morphe](https://github.com/MorpheApp/morphe-patches) implementation.
 - Original TizenTube logo/banner concept by [@Zyborg777](https://github.com/Zyborg777); this fork uses a new logo and header supplied by the device owner.
+
+In the app, open **YouTube Unchanged Settings → Credits** to see the animated credits (the assistant's name flashes rainbow once every 5 seconds; batch-data's name flashes in the app logo palette).
 
 ## 📄 License
 
