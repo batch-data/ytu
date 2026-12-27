@@ -319,7 +319,8 @@
                 "qrDone": "Done",
                 "qrDoneSubtitle": "Open Discord Account",
                 "qrTryAgain": "Show a New QR Code",
-                "qrTryAgainSubtitle": "Try connecting Discord again"
+                "qrTryAgainSubtitle": "Try connecting Discord again",
+                "qrScanShort": "Scan with your phone to link Discord to \"{{profile}}\"."
             }
         },
         "ttSettings": {

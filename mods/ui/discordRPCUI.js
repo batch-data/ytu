@@ -58,6 +58,7 @@ function accountModalHeader() {
 }
 
 export function showDiscordAccountModal(update) {
+    stopQrPolling();
     const modalId = ACCOUNT_MODAL_ID;
     showModal(accountModalHeader(), overlayPanelItemListRenderer([
         overlayMessageRenderer(t('settings.options.discordRPC.loading'))
@@ -364,21 +365,9 @@ function stopQrPolling() {
 function showQrModal(profile, qrUrlValue, status, extra, update) {
     const items = [];
     if (status === 'waiting') {
-        items.push(overlayMessageRenderer(t('settings.options.discordRPC.qrScanMessage', { profile: profile.name })));
+        items.push(overlayMessageRenderer(t('settings.options.discordRPC.qrScanShort', { profile: profile.name })));
         const qrImage = makeQrImage(qrUrlValue);
         if (qrImage) items.push(QrCodeRenderer(qrImage));
-        items.push(item(
-            t('settings.options.discordRPC.qrWaiting'),
-            t('settings.options.discordRPC.qrWaitingSubtitle'),
-            'TIMER',
-            [action('DISCORD_QR_CHECK')]
-        ));
-        items.push(item(
-            t('common.back'),
-            null,
-            'SKIP_PREVIOUS',
-            [action('DISCORD_QR_CANCEL'), { signalAction: { signal: 'POPUP_BACK' } }]
-        ));
     } else if (status === 'success') {
         items.push(overlayMessageRenderer(t('settings.options.discordRPC.qrSuccess', { username: extra || 'Discord' })));
         items.push(item(
