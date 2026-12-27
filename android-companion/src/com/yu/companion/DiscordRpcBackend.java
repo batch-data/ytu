@@ -1167,90 +1167,21 @@ public class DiscordRpcBackend {
         }
     }
 
-    static String osPropFor(String infoOs) {
-        if ("osx".equals(infoOs)) return "Mac OS X";
-        if ("windows".equals(infoOs)) return "Windows";
-        if ("linux".equals(infoOs)) return "Linux";
-        if ("ios".equals(infoOs)) return "iOS";
-        if ("android".equals(infoOs)) return "Android";
-        if ("playstation".equals(infoOs)) return "Playstation";
-        if ("xbox".equals(infoOs)) return "Xbox";
-        return "Unknown";
-    }
-
-    IdentifyProfile mirrorProfile() {
-        if (otherSessionStatus == null) return null;
-        String client = otherSessionClient == null ? "" : otherSessionClient;
-        String os = otherSessionOs == null ? "" : otherSessionOs;
-        if ("desktop".equals(client)) {
-            if (!"osx".equals(os) && !"windows".equals(os) && !"linux".equals(os)) os = "windows";
-            return new IdentifyProfile("desktop", os, osPropFor(os), "Discord Client");
-        }
-        if ("mobile".equals(client)) {
-            if ("ios".equals(os)) return new IdentifyProfile("mobile", "ios", "iOS", "Discord iOS");
-            return new IdentifyProfile("mobile", "android", "Android", "Discord Android");
-        }
-        if ("vr".equals(client)) return new IdentifyProfile("vr", "android", "Android", "Discord VR");
-        if ("embedded".equals(client)) {
-            if (os.isEmpty()) os = "playstation";
-            return new IdentifyProfile("embedded", os, osPropFor(os), "Discord Embedded");
-        }
-        if ("web".equals(client)) {
-            if (os.isEmpty()) os = "windows";
-            return new IdentifyProfile("web", os, osPropFor(os), "Chrome");
-        }
-        return null;
-    }
-
-    IdentifyProfile identifyProfile() {
-        IdentifyProfile mirror = mirrorProfile();
-        if (mirror != null) return mirror;
-        return new IdentifyProfile("web", "android", "Android", "YouTube Unchanged");
-    }
-
     void sendIdentify() {
         try {
-            IdentifyProfile profile = identifyProfile();
-            activeIdentifyClient = profile.client;
+            activeIdentifyClient = "vr";
             JSONObject d = new JSONObject();
             d.put("token", gatewayToken);
             d.put("intents", 0);
             JSONObject props = new JSONObject();
-            props.put("os", profile.propOs);
-            props.put("browser", profile.browser);
+            props.put("os", "Android");
+            props.put("browser", "Discord VR");
             props.put("device", "YouTube Unchanged");
             d.put("properties", props);
             d.put("compress", false);
-            Log.i("YuRpc", "IDENTIFY platform=" + profile.client + "/" + profile.osInfo + " browser=" + profile.browser);
+            Log.i("YuRpc", "IDENTIFY platform=vr/android browser=Discord VR");
             sendOp(2, d);
         } catch (Exception ignored) { }
-    }
-
-    void restartGatewayForIdentity() {
-        cancelPendingUpdate();
-        cancelHeartbeat();
-        cancelReconnect();
-        gatewayReady = false;
-        gatewaySessionId = null;
-        gatewayResumeUrl = null;
-        gatewaySeq = 0;
-        lastPayload = null;
-        lastUpdateAt = 0;
-        WebSocket old = gateway;
-        gateway = null;
-        if (old != null) { try { old.close(1000, "switch"); } catch (Exception ignored) { } }
-        String tok = gatewayToken;
-        if (tok != null) connectGateway(tok);
-    }
-
-    boolean mirrorIdentityIfNeeded() {
-        IdentifyProfile mirror = mirrorProfile();
-        if (mirror == null) return false;
-        if (mirror.client.equals(activeIdentifyClient)) return false;
-        if (gatewayToken == null || gateway == null) return false;
-        Log.i("YuRpc", "Switching session platform to " + mirror.client + "/" + mirror.osInfo);
-        restartGatewayForIdentity();
-        return true;
     }
 
     void sendResume() {
@@ -1283,10 +1214,7 @@ public class DiscordRpcBackend {
                     if (sessions != null) {
                         handleSessionsReplace(sessions);
                         refreshEffectiveStatus();
-                        Log.i("YuRpc", "SESSIONS_REPLACE own=" + ownClientInfo + " other=" + otherSessionStatus + "/" + otherSessionClient + "/" + otherSessionOs + " presence=" + gatewayStatus);
-                        if (!mirrorIdentityIfNeeded()) {
-                            // nothing else; presence update (if status changed) is already scheduled
-                        }
+                        Log.i("YuRpc", "SESSIONS_REPLACE own=" + ownClientInfo + " other=" + otherSessionStatus + " presence=" + gatewayStatus);
                     }
                     return;
                 }
@@ -1305,8 +1233,7 @@ public class DiscordRpcBackend {
                     JSONArray initialSessions = d.optJSONArray("sessions");
                     if (initialSessions != null) handleSessionsReplace(initialSessions);
                     gatewayStatus = computeEffectiveStatus();
-                    Log.i("YuRpc", "READY preferred=" + preferredStatus + " own=" + ownClientInfo + " other=" + otherSessionStatus + "/" + otherSessionClient + "/" + otherSessionOs + " presence=" + gatewayStatus);
-                    if (mirrorIdentityIfNeeded()) return;
+                    Log.i("YuRpc", "READY preferred=" + preferredStatus + " own=" + ownClientInfo + " other=" + otherSessionStatus + " presence=" + gatewayStatus);
                     onGatewayReady();
                 } else if ("RESUMED".equals(type)) {
                     onGatewayReady();

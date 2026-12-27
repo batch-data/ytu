@@ -18,7 +18,7 @@
     - Links a **different Discord account to each YouTube profile**. If the active YouTube profile has no linked Discord account, nothing is sent to Discord.
     - Connect or log out from **Settings → Discord Rich Presence → Discord Account**.
     - Optional animated preview, activity names (default `Watching YouTube Unchanged on TV`, or YouTube / channel / video title / fully custom text), timestamps, buttons, hide-when-paused.
-    - Only show presence when online elsewhere: the TV keeps your Discord status offline unless you are also online on your phone, desktop, or another device; the activity appears when you come online and hides again when you leave. It also mirrors the platform of that other session (Desktop / Mobile / Web / VR) so platform-indicator plugins (e.g. Vencord PlatformIndicators) don't show a confusing extra Web icon from the TV.
+    - Only show presence when online elsewhere: the TV keeps your Discord status offline unless you are also online on your phone, desktop, or another device; the activity appears when you come online and hides again when you leave. While shown, the TV session identifies itself as VR (`Discord VR`), so platform-indicator plugins such as Vencord PlatformIndicators show it as coming from VR.
     - See [Discord Rich Presence setup](docs/DISCORD_RPC.md).
 - 🎨 Rebranded as **YouTube Unchanged** with a refreshed logo, header and app icon.
 

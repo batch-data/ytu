@@ -524,9 +524,7 @@ InlineGateway.prototype.handleMessage = function (text) {
 
 InlineGateway.prototype.handleDispatch = function (type, data) {
     if (type === 'SESSIONS_REPLACE') {
-        const changed = this.updateSessions(data);
-        if (this.maybeSwitchIdentity()) return;
-        if (changed && this.listener.onStatusChanged) this.listener.onStatusChanged();
+        if (this.updateSessions(data) && this.listener.onStatusChanged) this.listener.onStatusChanged();
         return;
     }
     if (type === 'USER_SETTINGS_UPDATE') {
@@ -542,7 +540,6 @@ InlineGateway.prototype.handleDispatch = function (type, data) {
         this.otherSessionOs = null;
         if (data.user_settings) this.updateStatus(data.user_settings);
         if (Array.isArray(data.sessions)) this.updateSessions(data.sessions);
-        if (this.maybeSwitchIdentity()) return;
     } else if (type !== 'RESUMED') {
         return;
     }
@@ -597,80 +594,12 @@ InlineGateway.prototype.updateSessions = function (sessions) {
     return true;
 };
 
-function gatewayOsProp(os) {
-    if (os === 'osx') return 'Mac OS X';
-    if (os === 'windows') return 'Windows';
-    if (os === 'linux') return 'Linux';
-    if (os === 'ios') return 'iOS';
-    if (os === 'android') return 'Android';
-    if (os === 'playstation') return 'Playstation';
-    if (os === 'xbox') return 'Xbox';
-    return 'Unknown';
-}
-
-InlineGateway.prototype.mirrorProfile = function () {
-    if (!this.otherSessionStatus) return null;
-    const client = this.otherSessionClient || '';
-    let os = this.otherSessionOs || '';
-    if (client === 'desktop') {
-        if (os !== 'osx' && os !== 'windows' && os !== 'linux') os = 'windows';
-        return { client: 'desktop', os: os, propOs: gatewayOsProp(os), browser: 'Discord Client' };
-    }
-    if (client === 'mobile') {
-        if (os === 'ios') return { client: 'mobile', os: 'ios', propOs: 'iOS', browser: 'Discord iOS' };
-        return { client: 'mobile', os: 'android', propOs: 'Android', browser: 'Discord Android' };
-    }
-    if (client === 'vr') return { client: 'vr', os: 'android', propOs: 'Android', browser: 'Discord VR' };
-    if (client === 'embedded') {
-        if (!os) os = 'playstation';
-        return { client: 'embedded', os: os, propOs: gatewayOsProp(os), browser: 'Discord Embedded' };
-    }
-    if (client === 'web') {
-        if (!os) os = 'windows';
-        return { client: 'web', os: os, propOs: gatewayOsProp(os), browser: 'Chrome' };
-    }
-    return null;
-};
-
-InlineGateway.prototype.identifyProfile = function () {
-    return this.mirrorProfile() || { client: 'web', os: 'android', propOs: 'Android', browser: 'YouTube Unchanged' };
-};
-
-InlineGateway.prototype.restartForIdentity = function () {
-    this.cancelHeartbeat();
-    this.cancelReconnect();
-    this.ready = false;
-    this.sessionId = null;
-    this.resumeUrl = null;
-    this.sequence = 0;
-    const old = this.socket;
-    this.socket = null;
-    if (old) { try { old.close(CLOSE_NORMAL); } catch (e) { } }
-    const token = this.token;
-    if (token) this.connect(token);
-};
-
-InlineGateway.prototype.maybeSwitchIdentity = function () {
-    const mirror = this.mirrorProfile();
-    if (!mirror) return false;
-    if (mirror.client === this.activeIdentifyClient) return false;
-    if (!this.token || !this.socket) return false;
-    this.restartForIdentity();
-    return true;
-};
-
-InlineGateway.prototype.sendHeartbeat = function () {
-    this.heartbeatAck = false;
-    this.sendOpcode(OPCODE_HEARTBEAT, this.sequence > 0 ? this.sequence : null);
-};
-
 InlineGateway.prototype.sendIdentify = function () {
-    const profile = this.identifyProfile();
-    this.activeIdentifyClient = profile.client;
+    this.activeIdentifyClient = 'vr';
     this.sendOpcode(OPCODE_IDENTIFY, {
         token: this.token,
         intents: 0,
-        properties: { os: profile.propOs, browser: profile.browser, device: 'YouTube Unchanged' },
+        properties: { os: 'Android', browser: 'Discord VR', device: 'YouTube Unchanged' },
         compress: false
     });
 };
