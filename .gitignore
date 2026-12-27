@@ -1,0 +1,7 @@
+packets/
+node_modules/
+*.wgt
+.sign
+package-lock.json
+/standalone/service/dist/
+/standalone/service/transpiled/

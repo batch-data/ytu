@@ -1,0 +1,25 @@
+{
+  "name": "youtube-unchanged",
+  "appName": "YouTube Unchanged",
+  "version": "1.16.0",
+  "description": "YouTube Unchanged is an ad-free and sponsor-free YouTube TV experience for Samsung Tizen TVs, with Discord Rich Presence.",
+  "packageType": "mods",
+  "websiteURL": "https://youtube.com/tv?additionalDataUrl=http%3A%2F%2Flocalhost%3A8085%2Fdial%2Fapps%2FYouTube",
+  "main": "dist/userScript.js",
+  "author": "Reis Can",
+  "serviceFile": "dist/service.js",
+  "keys": [
+    "MediaPlayPause",
+    "MediaPlay",
+    "MediaPause",
+    "MediaStop",
+    "MediaFastForward",
+    "MediaRewind",
+    "MediaTrackNext",
+    "MediaTrackPrevious"
+  ],
+  "repository": {
+    "url": "https://github.com/reisxd/TizenTube"
+  },
+  "license": "GPL-3.0-only"
+}
