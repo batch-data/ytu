@@ -1392,16 +1392,8 @@ public class DiscordRpcBackend {
         JSONObject track = buildTrack();
         boolean hidePaused = options.optBoolean("hideWhenPaused", true);
         if (track == null || (!track.optBoolean("playing", false) && hidePaused)) {
-            if (gateway != null && gatewayReady) {
-                String payload = presencePayload(null, gatewayStatus);
-                if (!payload.equals(lastPayload) && gateway != null) {
-                    sendGatewayPayload(payload);
-                    lastPayload = payload;
-                    lastUpdateAt = System.currentTimeMillis();
-                }
-            } else if (gateway == null) {
-                cancelPendingUpdate();
-            }
+            cancelPendingUpdate();
+            if (gateway != null) disconnectGateway();
             return;
         }
         if (authToken == null) {

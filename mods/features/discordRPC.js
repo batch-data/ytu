@@ -624,6 +624,9 @@ export function startDiscordRPC() {
         if (!document.hidden) {
             refreshProfileInBackground();
             scheduleQuickPublish(100);
+        } else {
+            // Leaving the app (home screen, app switch) must remove the Discord session promptly.
+            sendPageHideState();
         }
     });
 

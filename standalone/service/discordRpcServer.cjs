@@ -1435,12 +1435,8 @@ function attachDiscordRpc(app, options) {
 
         var track = buildTrack();
         if (!track || (!track.playing && options.hideWhenPaused !== false)) {
-            if (gateway && gateway.isReady()) sendEmptyPresence(gateway);
-            else if (gateway && !gateway.isConnected()) { /* nothing */ }
-            else if (gateway && !gateway.isReady() && !track) {
-                // Do not keep a pending connection if there is nothing to show.
-                disconnectGateway();
-            }
+            // Close the gateway so the session disappears completely (no lingering online/VR status).
+            if (gateway) disconnectGateway();
             return;
         }
 

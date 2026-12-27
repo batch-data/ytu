@@ -1035,8 +1035,7 @@ function updatePresence() {
 
     const track = buildTrack();
     if (!track || (!track.playing && options.hideWhenPaused !== false)) {
-        if (gateway && gateway.isReady()) sendPayload(gateway, presencePayload(null, gateway.getStatus()));
-        else if (gateway && !track) disconnectGateway();
+        if (gateway) disconnectGateway();
         return;
     }
 

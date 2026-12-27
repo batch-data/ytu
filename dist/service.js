@@ -51584,10 +51584,6 @@ function attachDiscordRpc(app, options) {
     }
     return false;
   }
-  function sendEmptyPresence(gateway) {
-    if (!gateway || !gateway.isReady()) return;
-    sendPayload(gateway, presencePayload(null, gateway.getStatus()));
-  }
   function storeArtworkAsset(videoId, key) {
     if (!manager.artworkAssets[videoId]) manager.artworkAssetCount++;
     manager.artworkAssets[videoId] = key;
@@ -51795,10 +51791,8 @@ function attachDiscordRpc(app, options) {
     }
     var track = buildTrack();
     if (!track || !track.playing && options.hideWhenPaused !== false) {
-      if (gateway && gateway.isReady()) sendEmptyPresence(gateway);else if (gateway && !gateway.isConnected()) ; else if (gateway && !gateway.isReady() && !track) {
-        // Do not keep a pending connection if there is nothing to show.
-        disconnectGateway();
-      }
+      // Close the gateway so the session disappears completely (no lingering online/VR status).
+      if (gateway) disconnectGateway();
       return;
     }
     if (!manager.authToken) {
