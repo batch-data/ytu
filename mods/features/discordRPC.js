@@ -47,11 +47,6 @@ let forceDirty = false;
 let started = false;
 let lastKnownPlaying = false;
 let rpcMode = null; // 'service' (Tizen Node service) or 'inline' (Android TV Cobalt page)
-let lastProfileDebug = {};
-function setProfileDebug(info) {
-    lastProfileDebug = info;
-    try { window.localStorage.setItem('ytaf-profile-debug', JSON.stringify(info)); } catch (e) { }
-}
 let rpcModePromise = null;
 
 export function isStandaloneApp() {
@@ -144,6 +139,14 @@ function getMappings() {
     }
 }
 
+// Current YouTube TV / Cobalt builds store DI services in the mappings as
+// { type: 'mapping', value: <service> } descriptors. Older builds stored the
+// service directly. Support both shapes.
+function unwrapMapping(value) {
+    if (value && value.type === 'mapping' && value.value) return value.value;
+    return value;
+}
+
 function extractText(value) {
     if (!value) return '';
     if (typeof value === 'string') return value;
@@ -193,7 +196,7 @@ function requestInnertubeAccounts(mappings, path) {
             resolve(value);
         }
         try {
-            const client = mappings.get('KabukiInnerTubeClient');
+            const client = unwrapMapping(mappings.get('KabukiInnerTubeClient'));
             if (!client || typeof client.fetch !== 'function') return finish([]);
             const subscription = client.fetch({ path: path, payload: {} }).subscribe((response) => {
                 finish(collectAccountCandidates(response));
@@ -211,67 +214,18 @@ function requestInnertubeAccounts(mappings, path) {
 function resolveActiveProfile(refreshName) {
     return new Promise((resolve) => {
         const mappings = getMappings();
-        const mapKeys = [];
-        if (mappings && typeof mappings.forEach === 'function') mappings.forEach((v, k) => mapKeys.push(k));
-        setProfileDebug({ stage: 'start', yttv: !!window._yttv, yttvKeys: window._yttv ? Object.keys(window._yttv) : [], mappings: !!mappings, mapKeys: mapKeys });
         if (!mappings) return resolve(null);
-        const identityService = mappings.get('CurrentIdentityService');
-        const hasGet = !!(identityService && typeof identityService.get === 'function');
-        if (!hasGet) {
-            const info = { stage: 'no-identity-service', has: !!identityService, type: typeof identityService };
-            try {
-                info.getType = typeof identityService.get;
-                info.ownKeys = Object.keys(identityService).slice(0, 30);
-                const proto = Object.getPrototypeOf(identityService);
-                info.protoKeys = proto ? Object.getOwnPropertyNames(proto).slice(0, 40) : null;
-                info.ctorName = identityService.constructor && identityService.constructor.name;
-                const forIn = []; for (const k in identityService) forIn.push(k);
-                info.forIn = forIn.slice(0, 30);
-                info.typeVal = String(identityService.type);
-                const val = identityService.value;
-                info.valueType = typeof val;
-                if (val && typeof val === 'object') {
-                    info.valueKeys = Object.keys(val).slice(0, 30);
-                    const vp = Object.getPrototypeOf(val);
-                    info.valueProto = vp ? Object.getOwnPropertyNames(vp).slice(0, 40) : null;
-                    info.valueGet = typeof val.get;
-                    try { info.valueStr = String(val).slice(0, 120); } catch (e) {}
-                } else {
-                    try { info.valueStr = String(val).slice(0, 200); } catch (e) {}
-                }
-                const other = mappings.get('KabukiInnerTubeClient');
-                info.innerTubeOwn = other ? Object.keys(other).slice(0, 20) : null;
-                info.innerTubeGet = other ? typeof other.fetch : null;
-                if (other && other.value && typeof other.value === 'object') {
-                    info.innerTubeValueKeys = Object.keys(other.value).slice(0, 20);
-                    info.innerTubeValueFetch = typeof other.value.fetch;
-                }
-            } catch (e) { info.inspectError = String(e); }
-            setProfileDebug(info);
-            return resolve(null);
-        }
+        const identityService = unwrapMapping(mappings.get('CurrentIdentityService'));
+        if (!identityService || typeof identityService.get !== 'function') return resolve(null);
 
         let identityPromise;
         try {
             identityPromise = identityService.get();
-            setProfileDebug({ stage: 'got-promise', isPromise: !!(identityPromise && typeof identityPromise.then === 'function'), type: typeof identityPromise });
         } catch (e) {
-            setProfileDebug({ stage: 'get-threw', error: String(e) });
             return resolve(null);
         }
-        withTimeout(identityPromise, 4000, null).then((identity) => {
-            if (!identity) {
-                setProfileDebug({ stage: 'identity-null' });
-                return resolve(null);
-            }
-            const keys = Object.keys(identity);
-            const summary = { stage: 'identity', keys: keys };
-            keys.forEach((k) => {
-                const v = identity[k];
-                if (v === null || typeof v !== 'object' && typeof v !== 'function') summary[k] = v;
-                else if (typeof v === 'object') summary[k] = '{' + Object.keys(v).slice(0, 8).join(',') + '}';
-            });
-            setProfileDebug(summary);
+        withTimeout(identityPromise, 5000, null).then((identity) => {
+            if (!identity) return resolve(null);
             const rawId = identity.effectiveObfuscatedGaiaId || identity.ownerObfuscatedGaiaId;
             if (rawId === undefined || rawId === null || String(rawId) === '') return resolve(null);
             const id = String(rawId);
@@ -308,8 +262,6 @@ function resolveActiveProfile(refreshName) {
                 }
                 let name = chosen ? (extractText(chosen.accountName) || extractText(chosen.title)) : '';
                 if (!name && chosen) name = extractText(chosen.accountByline);
-                const prevDebug = lastProfileDebug || {};
-                setProfileDebug({ stage: 'resolved', id: id, name: name || 'YouTube profile', candidates: candidates ? candidates.length : 0, identityStage: prevDebug.stage, identityKeys: prevDebug.keys || null });
                 resolve({ id: id, name: name || 'YouTube profile' });
             });
         });
@@ -674,6 +626,3 @@ export function getProfileAndStatus() {
 
 export { validApplicationId };
 
-export function getProfileDebug() {
-    return JSON.stringify(lastProfileDebug);
-}
