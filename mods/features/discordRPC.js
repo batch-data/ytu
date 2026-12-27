@@ -47,6 +47,11 @@ let forceDirty = false;
 let started = false;
 let lastKnownPlaying = false;
 let rpcMode = null; // 'service' (Tizen Node service) or 'inline' (Android TV Cobalt page)
+let lastProfileDebug = {};
+function setProfileDebug(info) {
+    lastProfileDebug = info;
+    try { window.localStorage.setItem('ytaf-profile-debug', JSON.stringify(info)); } catch (e) { }
+}
 let rpcModePromise = null;
 
 export function isStandaloneApp() {
@@ -206,30 +211,39 @@ function requestInnertubeAccounts(mappings, path) {
 function resolveActiveProfile(refreshName) {
     return new Promise((resolve) => {
         const mappings = getMappings();
-        if (!mappings) {
-            console.warn('[YTU debug] no mappings, _yttv=' + (typeof window._yttv) + ' keys=' + (window._yttv ? Object.keys(window._yttv).join(',') : ''));
-            return resolve(null);
-        }
+        const mapKeys = [];
+        if (mappings && typeof mappings.forEach === 'function') mappings.forEach((v, k) => mapKeys.push(k));
+        setProfileDebug({ stage: 'start', yttv: !!window._yttv, yttvKeys: window._yttv ? Object.keys(window._yttv) : [], mappings: !!mappings, mapKeys: mapKeys });
+        if (!mappings) return resolve(null);
         const identityService = mappings.get('CurrentIdentityService');
-        if (!identityService || typeof identityService.get !== 'function') {
-            console.warn('[YTU debug] no CurrentIdentityService, has=' + !!identityService);
+        const hasGet = !!(identityService && typeof identityService.get === 'function');
+        if (!hasGet) {
+            setProfileDebug({ stage: 'no-identity-service', has: !!identityService, type: typeof identityService });
             return resolve(null);
         }
 
         let identityPromise;
         try {
             identityPromise = identityService.get();
+            setProfileDebug({ stage: 'got-promise', isPromise: !!(identityPromise && typeof identityPromise.then === 'function'), type: typeof identityPromise });
         } catch (e) {
-            console.warn('[YTU debug] identityService.get threw ' + e);
+            setProfileDebug({ stage: 'get-threw', error: String(e) });
             return resolve(null);
         }
-        withTimeout(identityPromise, 5000, null).then((identity) => {
+        withTimeout(identityPromise, 4000, null).then((identity) => {
             if (!identity) {
-                console.warn('[YTU debug] identity is null');
+                setProfileDebug({ stage: 'identity-null' });
                 return resolve(null);
             }
+            const keys = Object.keys(identity);
+            const summary = { stage: 'identity', keys: keys };
+            keys.forEach((k) => {
+                const v = identity[k];
+                if (v === null || typeof v !== 'object' && typeof v !== 'function') summary[k] = v;
+                else if (typeof v === 'object') summary[k] = '{' + Object.keys(v).slice(0, 8).join(',') + '}';
+            });
+            setProfileDebug(summary);
             const rawId = identity.effectiveObfuscatedGaiaId || identity.ownerObfuscatedGaiaId;
-            console.warn('[YTU debug] identity keys=' + Object.keys(identity).join(',') + ' effective=' + identity.effectiveObfuscatedGaiaId + ' owner=' + identity.ownerObfuscatedGaiaId + ' type=' + identity.identityType);
             if (rawId === undefined || rawId === null || String(rawId) === '') return resolve(null);
             const id = String(rawId);
 
@@ -265,6 +279,8 @@ function resolveActiveProfile(refreshName) {
                 }
                 let name = chosen ? (extractText(chosen.accountName) || extractText(chosen.title)) : '';
                 if (!name && chosen) name = extractText(chosen.accountByline);
+                const prevDebug = lastProfileDebug || {};
+                setProfileDebug({ stage: 'resolved', id: id, name: name || 'YouTube profile', candidates: candidates ? candidates.length : 0, identityStage: prevDebug.stage, identityKeys: prevDebug.keys || null });
                 resolve({ id: id, name: name || 'YouTube profile' });
             });
         });
@@ -630,19 +646,5 @@ export function getProfileAndStatus() {
 export { validApplicationId };
 
 export function getProfileDebug() {
-    const info = { yttv: false, names: [], mappings: false, mapKeys: [], identityKeys: [], cached: cachedProfile };
-    try {
-        const y = window._yttv;
-        info.yttv = !!y;
-        if (y) {
-            info.names = Object.keys(y).slice(0, 12);
-            const vals = Object.keys(y).map((k) => y[k]);
-            const owner = vals.find((a) => a && a.mappings);
-            info.mappings = !!owner;
-            if (owner && owner.mappings && typeof owner.mappings.forEach === 'function') {
-                owner.mappings.forEach((v, k) => info.mapKeys.push(k));
-            }
-        }
-    } catch (e) { info.error = String(e); }
-    return JSON.stringify(info);
+    return JSON.stringify(lastProfileDebug);
 }
