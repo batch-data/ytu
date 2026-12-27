@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YouTube Unchanged · Discord Login</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; background: #0b0714; color: #fff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
+  body { display: flex; align-items: center; justify-content: center; }
+  .card { max-width: 520px; margin: 24px; padding: 36px 30px; border-radius: 26px; background: linear-gradient(135deg, #1c0f33, #2a0d3f 55%, #38103f); border: 1px solid rgba(255, 90, 190, .35); box-shadow: 0 0 80px rgba(255, 45, 160, .35); text-align: center; }
+  h1 { font-size: 32px; margin: 0 0 16px; background: linear-gradient(90deg, #ff35c8, #b13bff 55%, #3d5bff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  p { font-size: 18px; line-height: 1.5; margin: 0 0 14px; color: #f1e6ff; }
+  .muted { color: #c9b6e6; font-size: 15px; }
+  .ok { color: #8dffb0; }
+  a.btn { display: inline-block; margin-top: 10px; padding: 12px 22px; border-radius: 999px; background: linear-gradient(90deg, #ff2fb3, #7a3cff); color: #fff; text-decoration: none; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1 id="title">YouTube Unchanged</h1>
+  <p id="msg">Connecting to Discord…</p>
+  <p class="muted" id="sub"></p>
+</div>
+<script>
+(function () {
+  var params = new URLSearchParams(window.location.search);
+  var title = document.getElementById('title');
+  var msg = document.getElementById('msg');
+  var sub = document.getElementById('sub');
+  var code = params.get('code');
+  var state = params.get('state');
+  var error = params.get('error');
+  var errorDescription = params.get('error_description');
+
+  function publish(stateValue, text) {
+    return new Promise(function (resolve) {
+      var url = 'https://ntfy.sh/ytu-discord-' + encodeURIComponent(stateValue) + '/publish?message=' + encodeURIComponent(text) + '&_=' + Date.now();
+      var img = new Image();
+      var done = false;
+      function finish() { if (done) return; done = true; resolve(); }
+      img.onload = finish;
+      img.onerror = finish;
+      setTimeout(finish, 2500);
+      img.src = url;
+    });
+  }
+
+  function cleanUrl() {
+    try { window.history.replaceState(null, '', window.location.pathname); } catch (e) { }
+  }
+
+  if (code || error) {
+    if (!state) {
+      title.textContent = 'Invalid link';
+      msg.textContent = 'The Discord login redirect is missing its state value.';
+      return;
+    }
+    var payload = error ? ('ERR:' + (errorDescription || error)) : code;
+    msg.textContent = 'Sending the result back to your TV…';
+    publish(state, payload).then(function () {
+      cleanUrl();
+      if (error) {
+        title.textContent = 'Discord login canceled';
+        msg.textContent = 'Discord did not approve the login.';
+        sub.textContent = 'Return to YouTube Unchanged on your TV and try again.';
+      } else {
+        title.textContent = 'Approved!';
+        msg.textContent = 'Discord login approved.';
+        sub.textContent = 'Return to your TV — YouTube Unchanged will connect automatically. You can close this page.';
+      }
+    });
+    return;
+  }
+
+  var challenge = params.get('challenge');
+  var clientId = params.get('client_id');
+  if (!state || !challenge || !clientId) {
+    title.textContent = 'Invalid link';
+    msg.textContent = 'Scan the QR code shown on your TV again.';
+    return;
+  }
+  var redirectUri = window.location.origin + window.location.pathname;
+  var authorize = 'https://discord.com/oauth2/authorize?' + new URLSearchParams({
+    client_id: clientId,
+    response_type: 'code',
+    redirect_uri: redirectUri,
+    scope: 'openid sdk.social_layer_presence',
+    state: state,
+    code_challenge: challenge,
+    code_challenge_method: 'S256'
+  }).toString();
+  window.location.replace(authorize);
+})();
+</script>
+</body>
+</html>
