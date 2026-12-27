@@ -5,3 +5,4 @@ node_modules/
 package-lock.json
 /standalone/service/dist/
 /standalone/service/transpiled/
+/android-companion/build/
