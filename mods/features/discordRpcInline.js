@@ -397,7 +397,9 @@ function InlineGateway(listener) {
     this.sessionId = null;
     this.resumeUrl = null;
     this.sequence = 0;
-    this.status = 'online';
+    this.preferredStatus = 'online';
+    this.otherSessionStatus = null;
+    this.onlyWhenOnlineElsewhere = true;
     this.heartbeatAck = true;
     this.heartbeatFirstTimer = null;
     this.heartbeatTimer = null;
@@ -408,7 +410,15 @@ function InlineGateway(listener) {
 
 InlineGateway.prototype.isReady = function () { return this.ready; };
 InlineGateway.prototype.isConnected = function () { return !!(this.socket || this.reconnectTimer); };
-InlineGateway.prototype.getStatus = function () { return this.status; };
+InlineGateway.prototype.setOnlyWhenOnlineElsewhere = function (value) {
+    this.onlyWhenOnlineElsewhere = value !== false;
+};
+InlineGateway.prototype.getStatus = function () {
+    if (!this.onlyWhenOnlineElsewhere) return this.preferredStatus || 'online';
+    if (!this.preferredStatus || this.preferredStatus === 'invisible') return 'invisible';
+    if (!this.otherSessionStatus) return 'invisible';
+    return this.otherSessionStatus;
+};
 
 InlineGateway.prototype.connect = function (token) {
     if (token !== this.token) {
@@ -447,7 +457,8 @@ InlineGateway.prototype.disconnect = function () {
     this.sessionId = null;
     this.resumeUrl = null;
     this.sequence = 0;
-    this.status = 'online';
+    this.preferredStatus = 'online';
+    this.otherSessionStatus = null;
     this.failedConnects = 0;
     this.refused = false;
     this.ready = false;
@@ -504,6 +515,10 @@ InlineGateway.prototype.handleMessage = function (text) {
 };
 
 InlineGateway.prototype.handleDispatch = function (type, data) {
+    if (type === 'SESSIONS_REPLACE') {
+        if (this.updateSessions(data) && this.listener.onStatusChanged) this.listener.onStatusChanged();
+        return;
+    }
     if (type === 'USER_SETTINGS_UPDATE') {
         if (data && this.updateStatus(data) && this.listener.onStatusChanged) this.listener.onStatusChanged();
         return;
@@ -511,7 +526,9 @@ InlineGateway.prototype.handleDispatch = function (type, data) {
     if (type === 'READY' && data) {
         this.sessionId = data.session_id || null;
         this.resumeUrl = data.resume_gateway_url || null;
+        this.otherSessionStatus = null;
         if (data.user_settings) this.updateStatus(data.user_settings);
+        if (Array.isArray(data.sessions)) this.updateSessions(data.sessions);
     } else if (type !== 'RESUMED') {
         return;
     }
@@ -522,12 +539,41 @@ InlineGateway.prototype.handleDispatch = function (type, data) {
 
 InlineGateway.prototype.updateStatus = function (settings) {
     const newStatus = settings && settings.status;
-    if (!newStatus || newStatus === this.status) return false;
+    if (!newStatus || newStatus === this.preferredStatus) return false;
     if (newStatus === 'online' || newStatus === 'idle' || newStatus === 'dnd' || newStatus === 'invisible') {
-        this.status = newStatus;
+        this.preferredStatus = newStatus;
         return true;
     }
     return false;
+};
+
+function gatewayStatusRank(status) {
+    if (status === 'online') return 3;
+    if (status === 'dnd') return 2;
+    if (status === 'idle') return 1;
+    return 0;
+}
+
+InlineGateway.prototype.updateSessions = function (sessions) {
+    if (!Array.isArray(sessions)) return false;
+    let best = null;
+    let bestRank = 0;
+    for (let i = 0; i < sessions.length; i++) {
+        const session = sessions[i];
+        if (!session) continue;
+        const sid = asString(session.session_id);
+        if (!sid || sid === 'all') continue;
+        if (this.sessionId && sid === this.sessionId) continue;
+        const status = asString(session.status);
+        const rank = gatewayStatusRank(status);
+        if (rank > bestRank) {
+            bestRank = rank;
+            best = status;
+        }
+    }
+    if (best === this.otherSessionStatus) return false;
+    this.otherSessionStatus = best;
+    return true;
 };
 
 InlineGateway.prototype.sendHeartbeat = function () {
@@ -833,6 +879,7 @@ function ensureGateway(authToken) {
     });
     inline.gateway = gateway;
     inline.gatewayToken = authToken;
+    gateway.setOnlyWhenOnlineElsewhere(inline.options.onlyWhenOnlineElsewhere !== false);
     gateway.connect(authToken);
 }
 
@@ -1022,12 +1069,14 @@ export function setInlineState(body) {
         showTimestamps: rawOptions.showTimestamps !== false,
         showButtons: rawOptions.showButtons !== false,
         hideWhenPaused: rawOptions.hideWhenPaused !== false,
-        animatedArtwork: rawOptions.animatedArtwork === true
+        animatedArtwork: rawOptions.animatedArtwork === true,
+        onlyWhenOnlineElsewhere: rawOptions.onlyWhenOnlineElsewhere !== false
     };
 
     switchProfile(profileId, body.profileName);
     const optionsChanged = JSON.stringify(options) !== JSON.stringify(inline.options);
     inline.options = options;
+    if (inline.gateway) inline.gateway.setOnlyWhenOnlineElsewhere(options.onlyWhenOnlineElsewhere !== false);
 
     if (!options.enabled) {
         inline.state = null;

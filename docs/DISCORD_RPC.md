@@ -55,6 +55,7 @@ In **Settings → Discord Rich Presence**:
 - **Hide When Paused** — remove the activity while paused.
 - **Show Animated Preview** — uploads the video's short animated preview and shows it instead of the thumbnail (needs a linked Discord account; may take a few seconds after playback starts).
 - **Activity Name** — what appears as `Watching ...`: `YouTube Unchanged on TV` (default), `YouTube`, the channel name, the video title, or a custom name typed on the TV keyboard (supports `{video.name}` and `{channel.name}` placeholders).
+- **Only Show When Online Elsewhere** (on by default) — the TV gateway stays connected as `invisible` and mirrors your status only while you have another visible Discord session (phone, desktop, web, etc.). Friends see you offline when you are not on Discord, and see the TV activity as soon as you come online on another device; it disappears again when you leave.
 
 Other config keys (`discordDetailsTemplate`, `discordStateTemplate`, `discordButtonLabel`, `discordCustomActivityName`) are stored in the `ytaf-configuration` localStorage object and default to the same values as YouTube Morphe (`{video.name}` details, `{channel.name}` state, `Watch on YouTube` button).
 
@@ -69,6 +70,7 @@ In Discord → **User Settings → Activity Privacy**, turn on **Share your dete
 - **Discord says invalid redirect URI** — the redirect URI in the app's OAuth2 → Redirects page must exactly match the URI shown in the "How to Set Up Discord" modal for your mode (see list above).
 - **"Discord login expired"** — login took longer than 15 minutes or the page was reopened; press Connect again.
 - **Presence not showing** — make sure a video is playing (paused presence is hidden by default), check the linked account belongs to the active YouTube profile, enable Activity Privacy → "Share your detected activities with others", and confirm the Discord app has the Social SDK scope enabled.
+- **Presence only appears while I am online on another device** — this is intended with **Only Show When Online Elsewhere** enabled. Turn that setting off if you want the TV activity to keep you shown as online even when your phone/desktop Discord is closed.
 - **Live streams** show elapsed time only (there is no end time).
 - **Animated preview not showing** — it is optional and requires a linked Discord account; Discord must accept attachment uploads for your app (some apps need Activities enabled). The regular thumbnail is used as fallback.
 

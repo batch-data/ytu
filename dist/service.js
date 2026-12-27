@@ -50895,7 +50895,9 @@ function DiscordGateway(listener) {
   this.sessionId = null;
   this.resumeUrl = null;
   this.sequence = 0;
-  this.status = 'online';
+  this.preferredStatus = 'online';
+  this.otherSessionStatus = null;
+  this.onlyWhenOnlineElsewhere = true;
   this.heartbeatAck = true;
   this.heartbeatFirstTimer = null;
   this.heartbeatTimer = null;
@@ -50909,8 +50911,14 @@ DiscordGateway.prototype.isReady = function () {
 DiscordGateway.prototype.isConnected = function () {
   return !!(this.socket || this.reconnectTimer);
 };
+DiscordGateway.prototype.setOnlyWhenOnlineElsewhere = function (value) {
+  this.onlyWhenOnlineElsewhere = value !== false;
+};
 DiscordGateway.prototype.getStatus = function () {
-  return this.status;
+  if (!this.onlyWhenOnlineElsewhere) return this.preferredStatus || 'online';
+  if (!this.preferredStatus || this.preferredStatus === 'invisible') return 'invisible';
+  if (!this.otherSessionStatus) return 'invisible';
+  return this.otherSessionStatus;
 };
 DiscordGateway.prototype.connect = function (token) {
   if (token !== this.token) {
@@ -50946,7 +50954,8 @@ DiscordGateway.prototype.disconnect = function () {
   this.sessionId = null;
   this.resumeUrl = null;
   this.sequence = 0;
-  this.status = 'online';
+  this.preferredStatus = 'online';
+  this.otherSessionStatus = null;
   this.failedConnects = 0;
   this.refused = false;
   this.ready = false;
@@ -51004,9 +51013,13 @@ DiscordGateway.prototype.handleMessage = function (text) {
   }
 };
 DiscordGateway.prototype.handleDispatch = function (type, data) {
+  if (type === 'SESSIONS_REPLACE') {
+    if (this.updateSessions(data) && this.listener.onStatusChanged) this.listener.onStatusChanged();
+    return;
+  }
   if (type === 'USER_SETTINGS_UPDATE') {
     if (data && this.updateStatus(data)) {
-      logDebug('Discord status changed to ' + this.status);
+      logDebug('Discord preferred status changed to ' + this.preferredStatus);
       if (this.listener.onStatusChanged) this.listener.onStatusChanged();
     }
     return;
@@ -51014,24 +51027,53 @@ DiscordGateway.prototype.handleDispatch = function (type, data) {
   if (type === 'READY' && data) {
     this.sessionId = data.session_id || null;
     this.resumeUrl = data.resume_gateway_url || null;
+    this.otherSessionStatus = null;
     if (data.user_settings) this.updateStatus(data.user_settings);
+    if (Array.isArray(data.sessions)) this.updateSessions(data.sessions);
   } else if (type !== 'RESUMED') {
     return;
   }
-  logDebug('Gateway session ' + type + ' with status ' + this.status);
+  logDebug('Gateway session ' + type + ' with status ' + this.getStatus());
   this.ready = true;
   this.failedConnects = 0;
   if (this.listener.onReady) this.listener.onReady();
 };
 DiscordGateway.prototype.updateStatus = function (userSettings) {
   var newStatus = userSettings && userSettings.status;
-  if (!newStatus || newStatus === this.status) return false;
+  if (!newStatus || newStatus === this.preferredStatus) return false;
   if (newStatus === 'online' || newStatus === 'idle' || newStatus === 'dnd' || newStatus === 'invisible') {
-    this.status = newStatus;
+    this.preferredStatus = newStatus;
     return true;
   }
   logDebug('Ignoring unknown Discord status: ' + newStatus);
   return false;
+};
+function gatewayStatusRank(status) {
+  if (status === 'online') return 3;
+  if (status === 'dnd') return 2;
+  if (status === 'idle') return 1;
+  return 0;
+}
+DiscordGateway.prototype.updateSessions = function (sessions) {
+  if (!Array.isArray(sessions)) return false;
+  var best = null;
+  var bestRank = 0;
+  for (var i = 0; i < sessions.length; i++) {
+    var session = sessions[i];
+    if (!session) continue;
+    var sid = asString(session.session_id);
+    if (!sid || sid === 'all') continue;
+    if (this.sessionId && sid === this.sessionId) continue;
+    var status = asString(session.status);
+    var rank = gatewayStatusRank(status);
+    if (rank > bestRank) {
+      bestRank = rank;
+      best = status;
+    }
+  }
+  if (best === this.otherSessionStatus) return false;
+  this.otherSessionStatus = best;
+  return true;
 };
 DiscordGateway.prototype.sendHeartbeat = function () {
   this.heartbeatAck = false;
@@ -51442,6 +51484,7 @@ function attachDiscordRpc(app, options) {
     });
     manager.gateway = gateway;
     manager.gatewayToken = authToken;
+    gateway.setOnlyWhenOnlineElsewhere(manager.options.onlyWhenOnlineElsewhere !== false);
     gateway.connect(authToken);
   }
   function buildTrack() {
@@ -51924,12 +51967,14 @@ function attachDiscordRpc(app, options) {
         showTimestamps: rawOptions.showTimestamps !== false,
         showButtons: rawOptions.showButtons !== false,
         hideWhenPaused: rawOptions.hideWhenPaused !== false,
-        animatedArtwork: rawOptions.animatedArtwork === true
+        animatedArtwork: rawOptions.animatedArtwork === true,
+        onlyWhenOnlineElsewhere: rawOptions.onlyWhenOnlineElsewhere !== false
       };
       switchProfile(profileId, profileName);
       manager.profileName = profileName || manager.profileName;
       var optionsChanged = JSON.stringify(options) !== JSON.stringify(manager.options);
       manager.options = options;
+      if (manager.gateway) manager.gateway.setOnlyWhenOnlineElsewhere(options.onlyWhenOnlineElsewhere !== false);
       if (!options.enabled) {
         manager.state = null;
         disconnectGateway();

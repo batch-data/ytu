@@ -3,6 +3,7 @@ package com.yu.companion;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.util.Log;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -85,7 +86,9 @@ public class DiscordRpcBackend {
     WebSocket gateway;
     String gatewayToken;
     volatile boolean gatewayReady;
-    volatile String gatewayStatus = "online";
+    volatile String gatewayStatus = "invisible";
+    volatile String preferredStatus = "online";
+    volatile String otherSessionStatus = null;
     String gatewaySessionId;
     String gatewayResumeUrl;
     int gatewaySeq;
@@ -389,6 +392,11 @@ public class DiscordRpcBackend {
             res.put("connected", acc != null);
             res.put("gatewayReady", gatewayReady);
             res.put("activeProfileId", profileId == null ? JSONObject.NULL : profileId);
+            res.put("presenceStatus", gatewayStatus);
+            res.put("preferredStatus", preferredStatus);
+            res.put("onlineElsewhere", otherSessionStatus != null);
+            res.put("otherSessionStatus", otherSessionStatus == null ? JSONObject.NULL : otherSessionStatus);
+            res.put("onlyWhenOnlineElsewhere", options.optBoolean("onlyWhenOnlineElsewhere", true));
             if (acc != null) {
                 res.put("username", userName(acc));
                 JSONObject user = acc.optJSONObject("user");
@@ -943,8 +951,10 @@ public class DiscordRpcBackend {
             opts.put("showButtons", rawOpts.optBoolean("showButtons", true));
             opts.put("hideWhenPaused", rawOpts.optBoolean("hideWhenPaused", true));
             opts.put("animatedArtwork", rawOpts.optBoolean("animatedArtwork", false));
+            opts.put("onlyWhenOnlineElsewhere", rawOpts.optBoolean("onlyWhenOnlineElsewhere", true));
             boolean changed = !opts.toString().equals(options.toString());
             options = opts;
+            refreshEffectiveStatus();
 
             if (!opts.optBoolean("enabled", true)) {
                 state = null;
@@ -1002,7 +1012,9 @@ public class DiscordRpcBackend {
         authToken = null;
         gatewayToken = null;
         gatewayReady = false;
-        gatewayStatus = "online";
+        gatewayStatus = "invisible";
+        preferredStatus = "online";
+        otherSessionStatus = null;
         gatewaySessionId = null;
         gatewayResumeUrl = null;
         gatewaySeq = 0;
@@ -1169,14 +1181,28 @@ public class DiscordRpcBackend {
                 sendHeartbeat();
             } else if (op == 0) {
                 String type = message.optString("t", "");
+                if ("SESSIONS_REPLACE".equals(type)) {
+                    JSONArray sessions = message.optJSONArray("d");
+                    if (sessions != null) {
+                        Log.i("YuRpc", "SESSIONS_REPLACE own=" + gatewaySessionId + " data=" + sessions);
+                        handleSessionsReplace(sessions);
+                        refreshEffectiveStatus();
+                    }
+                    return;
+                }
                 JSONObject d = message.optJSONObject("d");
                 if ("USER_SETTINGS_UPDATE".equals(type)) {
-                    if (d != null && updateStatus(d)) scheduleUpdate(0);
+                    if (d != null && updateStatus(d)) refreshEffectiveStatus();
                 } else if ("READY".equals(type) && d != null) {
                     gatewaySessionId = d.optString("session_id", null);
                     gatewayResumeUrl = d.optString("resume_gateway_url", null);
+                    otherSessionStatus = null;
                     JSONObject us = d.optJSONObject("user_settings");
                     if (us != null) updateStatus(us);
+                    JSONArray initialSessions = d.optJSONArray("sessions");
+                    if (initialSessions != null) handleSessionsReplace(initialSessions);
+                    gatewayStatus = computeEffectiveStatus();
+                    Log.i("YuRpc", "READY session=" + gatewaySessionId + " preferred=" + preferredStatus + " other=" + otherSessionStatus + " presence=" + gatewayStatus);
                     onGatewayReady();
                 } else if ("RESUMED".equals(type)) {
                     onGatewayReady();
@@ -1207,12 +1233,59 @@ public class DiscordRpcBackend {
 
     boolean updateStatus(JSONObject settings) {
         String s = settings.optString("status", "");
-        if (s.isEmpty() || s.equals(gatewayStatus)) return false;
+        if (s.isEmpty() || s.equals(preferredStatus)) return false;
         if ("online".equals(s) || "idle".equals(s) || "dnd".equals(s) || "invisible".equals(s)) {
-            gatewayStatus = s;
+            preferredStatus = s;
             return true;
         }
         return false;
+    }
+
+    static int statusRank(String status) {
+        if ("online".equals(status)) return 3;
+        if ("dnd".equals(status)) return 2;
+        if ("idle".equals(status)) return 1;
+        return 0;
+    }
+
+    void handleSessionsReplace(JSONArray sessions) {
+        String best = null;
+        int bestRank = 0;
+        try {
+            for (int i = 0; i < sessions.length(); i++) {
+                JSONObject s = sessions.optJSONObject(i);
+                if (s == null) continue;
+                String sid = s.optString("session_id", "");
+                if (sid.isEmpty() || "all".equals(sid)) continue;
+                if (gatewaySessionId != null && gatewaySessionId.equals(sid)) continue;
+                String st = s.optString("status", "");
+                int rank = statusRank(st);
+                if (rank > bestRank) {
+                    bestRank = rank;
+                    best = st;
+                }
+            }
+        } catch (Exception ignored) { }
+        otherSessionStatus = best;
+    }
+
+    String computeEffectiveStatus() {
+        boolean onlyWhenOnline = options.optBoolean("onlyWhenOnlineElsewhere", true);
+        if (!onlyWhenOnline) return preferredStatus == null ? "online" : preferredStatus;
+        if ("invisible".equals(preferredStatus)) return "invisible";
+        if (otherSessionStatus == null) return "invisible";
+        return otherSessionStatus;
+    }
+
+    void refreshEffectiveStatus() {
+        String next = computeEffectiveStatus();
+        if (!next.equals(gatewayStatus)) {
+            gatewayStatus = next;
+            if (gateway != null && gatewayReady) {
+                cancelPendingUpdate();
+                scheduleUpdate(0);
+            }
+        }
     }
 
     void reconnectNow() {

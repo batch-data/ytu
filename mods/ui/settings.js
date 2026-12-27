@@ -268,6 +268,11 @@ export default function modernUI(update, parameters) {
                     value: 'discordAnimatedArtwork'
                 },
                 {
+                    name: t('settings.options.discordRPC.onlyWhenOnlineElsewhere'),
+                    subtitle: t('settings.options.discordRPC.onlyWhenOnlineElsewhereSubtitle'),
+                    value: 'discordOnlyWhenOnlineElsewhere'
+                },
+                {
                     name: t('settings.options.discordRPC.activityName.title'),
                     icon: 'SETTINGS',
                     value: null,

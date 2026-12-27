@@ -247,6 +247,8 @@
                 "showButtons": "Show Watch Button",
                 "hideWhenPaused": "Hide When Paused",
                 "animatedArtwork": "Show Animated Preview",
+                "onlyWhenOnlineElsewhere": "Only Show When Online Elsewhere",
+                "onlyWhenOnlineElsewhereSubtitle": "Keep your Discord status offline unless you are also online on your phone, desktop or another device",
                 "activityName": {
                     "title": "Activity Name",
                     "subtitle": "Name shown as \"Watching ...\" on your Discord profile",

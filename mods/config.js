@@ -85,6 +85,7 @@ const defaultConfig = {
   discordShowButtons: true,
   discordHideWhenPaused: true,
   discordAnimatedArtwork: false,
+  discordOnlyWhenOnlineElsewhere: true,
   discordActivityName: 'youtube_unchanged',
   discordCustomActivityName: defaultDiscordCustomActivityName,
   discordDetailsTemplate: '{video.name}',

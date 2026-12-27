@@ -29,6 +29,7 @@ const DISCORD_CONFIG_KEYS = [
     'discordShowButtons',
     'discordHideWhenPaused',
     'discordAnimatedArtwork',
+    'discordOnlyWhenOnlineElsewhere',
     'discordActivityName',
     'discordCustomActivityName',
     'discordDetailsTemplate',
@@ -435,7 +436,8 @@ export function getOptionsSnapshot() {
         showTimestamps: configRead('discordShowTimestamps') !== false,
         showButtons: configRead('discordShowButtons') !== false,
         hideWhenPaused: configRead('discordHideWhenPaused') !== false,
-        animatedArtwork: configRead('discordAnimatedArtwork') === true
+        animatedArtwork: configRead('discordAnimatedArtwork') === true,
+        onlyWhenOnlineElsewhere: configRead('discordOnlyWhenOnlineElsewhere') !== false
     };
 }
 
