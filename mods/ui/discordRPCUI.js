@@ -22,7 +22,8 @@ import {
     validApplicationId,
     getConfiguredApplicationId,
     forcePublish,
-    resolveRpcMode
+    resolveRpcMode,
+    getProfileDebug
 } from '../features/discordRPC.js';
 
 const ACCOUNT_MODAL_ID = 'tt-discord-account';
@@ -64,7 +65,7 @@ function renderAccountModal(profile, status) {
     const items = [];
 
     if (!profile) {
-        items.push(overlayMessageRenderer(t('settings.options.discordRPC.notSignedIn')));
+        items.push(overlayMessageRenderer(t('settings.options.discordRPC.notSignedIn') + '\n' + getProfileDebug()));
         items.push(item(
             t('settings.options.discordRPC.refresh'),
             t('settings.options.discordRPC.refreshSubtitle'),

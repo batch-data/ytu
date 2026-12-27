@@ -628,3 +628,21 @@ export function getProfileAndStatus() {
 }
 
 export { validApplicationId };
+
+export function getProfileDebug() {
+    const info = { yttv: false, names: [], mappings: false, mapKeys: [], identityKeys: [], cached: cachedProfile };
+    try {
+        const y = window._yttv;
+        info.yttv = !!y;
+        if (y) {
+            info.names = Object.keys(y).slice(0, 12);
+            const vals = Object.keys(y).map((k) => y[k]);
+            const owner = vals.find((a) => a && a.mappings);
+            info.mappings = !!owner;
+            if (owner && owner.mappings && typeof owner.mappings.forEach === 'function') {
+                owner.mappings.forEach((v, k) => info.mapKeys.push(k));
+            }
+        }
+    } catch (e) { info.error = String(e); }
+    return JSON.stringify(info);
+}
