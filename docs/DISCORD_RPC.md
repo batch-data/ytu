@@ -9,7 +9,7 @@ Each **YouTube profile** (YouTube channel/account) can be linked to its **own Di
 There are two transports, chosen automatically:
 
 - **Samsung Tizen (TizenBrew module or standalone app):** the page sends small playback updates to the local YouTube Unchanged service (`http://localhost:8085` for TizenBrew, `http://localhost:8100` for standalone). The service handles Discord OAuth2, stores tokens on the TV (`/home/owner/share/youtube-unchanged-discord.json`, mode 0600), keeps the Discord Gateway connection alive and uploads thumbnails/animations.
-- **Android TV / Mi Box S (patched TizenTube Cobalt APK + YouTube Unchanged Companion app):** YouTube TV's CSP blocks direct connections to Discord and navigation away from YouTube, so the Companion app runs the same local service on `127.0.0.1:8100` (localhost is allowed by the CSP). The Companion opens Discord in the TV's external browser for login, receives the `http://localhost:8100/discord/oauth/callback` redirect, stores tokens in its private app storage, runs the Gateway WebSocket and uploads thumbnails.
+- **Android TV / Mi Box S (patched TizenTube Cobalt APK + YouTube Unchanged Companion app):** YouTube TV's CSP blocks direct connections to Discord and navigation away from YouTube, and the built-in browsers on Mi Box S fail to load Discord. The Companion app runs the local service on `127.0.0.1:8100` (localhost is allowed by the CSP), stores tokens in its private app storage, runs the Gateway WebSocket (over IPv4) and uploads thumbnails. Login uses a QR code on the TV: the phone opens the helper page `https://batch-data.github.io/ytu/oauth.html`, signs in to Discord, and the one-time authorization code is relayed through a random ntfy.sh topic to the Companion, which exchanges it using the PKCE verifier kept on the TV.
 - Discord OAuth2 uses Authorization Code + PKCE with a Public Client (no client secret on the TV) and the `openid sdk.social_layer_presence` scopes.
 
 ## One-time Discord application setup
@@ -23,7 +23,7 @@ You need your own Discord application ID because each application must register 
    - Under **Redirects**, add the redirect URI(s) for where you use YouTube Unchanged:
      - TizenBrew module: `http://localhost:8085/discord/oauth/callback`
      - Tizen standalone app: `http://localhost:8100/discord/oauth/callback`
-     - Android TV / Mi Box S (Companion app): same as standalone, `http://localhost:8100/discord/oauth/callback`
+     - Android TV / Mi Box S (phone QR login + Companion): `https://batch-data.github.io/ytu/oauth.html`
      - Add the ones you need. They must match exactly (including `http://` / `https://` and the port).
    - Save changes.
 4. Go to **Games → Social SDK** and complete the short "Tell us a bit about your game" form. This unlocks the `sdk.social_layer_presence` scopes needed to update presence with an OAuth login. (This is the same scope YouTube Morphe uses.)
