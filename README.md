@@ -26,9 +26,10 @@
 Download from the [v2.0.3-ytu release](https://github.com/batch-data/ytu/releases/tag/v2.0.3-ytu):
 
 - **Mi Box S (1st gen / 32-bit ARM Android TV):** [`YouTube-Unchanged-MiBoxS.apk`](https://github.com/batch-data/ytu/releases/latest/download/YouTube-Unchanged-MiBoxS.apk)
+- **Companion app (required on Android TV for Discord Rich Presence):** [`YouTube-Unchanged-Companion.apk`](https://github.com/batch-data/ytu/releases/latest/download/YouTube-Unchanged-Companion.apk)
 - **64-bit ARM Android TV:** [`YouTube-Unchanged-MiBoxS-arm64.apk`](https://github.com/batch-data/ytu/releases/latest/download/YouTube-Unchanged-MiBoxS-arm64.apk)
 
-This is patched TizenTube Cobalt with YouTube Unchanged branding, loading this fork's `dist/userScript.js` via jsDelivr. It includes in-page Discord Rich Presence (no local service needed).
+This is patched TizenTube Cobalt with YouTube Unchanged branding, loading this fork's `dist/userScript.js` via jsDelivr. On Android TV, install the Companion app too: it runs the local Discord Rich Presence service on `127.0.0.1:8100` and hosts the Discord login WebView (YouTube TV's CSP blocks direct Discord access from the Cobalt page).
 
 1. Uninstall the official TizenTube Cobalt (different signing key; its app data is not kept).
 2. In your Discord application → OAuth2 → Redirects, make sure **`http://localhost:8100/discord/oauth/callback`** is added.

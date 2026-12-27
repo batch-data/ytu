@@ -24,9 +24,11 @@ import {
     validApplicationId,
     getConfiguredApplicationId,
     forcePublish,
-    resolveRpcMode
+    resolveRpcMode,
+    isAndroidCobalt,
+    beginQrAuthorization,
+    pollQrAuthorization
 } from '../features/discordRPC.js';
-import { beginQrAuthorization, pollQrAuthorization } from '../features/discordRpcInline.js';
 
 const ACCOUNT_MODAL_ID = 'tt-discord-account';
 const APPID_MODAL_ID = 'tt-discord-appid';
@@ -291,7 +293,7 @@ export function showDiscordConnectConfirm() {
             showDiscordAppIdModal(false);
             return;
         }
-        if (mode === 'inline') {
+        if (mode === 'inline' || isAndroidCobalt()) {
             startQrConnect(profile);
             return;
         }

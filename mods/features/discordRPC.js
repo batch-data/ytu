@@ -17,7 +17,9 @@ import {
     logoutInline,
     setInlineState,
     pageHideInline,
-    getInlineRedirectUri
+    getInlineRedirectUri,
+    beginQrAuthorization as beginInlineQr,
+    pollQrAuthorization as pollInlineQr
 } from './discordRpcInline.js';
 
 const DISCORD_CONFIG_KEYS = [
@@ -70,7 +72,36 @@ export function resolveRpcMode() {
     return Promise.resolve(rpcMode);
 }
 
+export function isAndroidCobalt() {
+    return !!(window.h5vcc && window.h5vcc.tizentube) && /Android/i.test(navigator.userAgent || '');
+}
+
+// Phone QR login. On Android TV the Companion service owns the PKCE flow and
+// polls the relay itself (the YouTube TV page CSP blocks direct external fetches).
+export function beginQrAuthorization(profileId, profileName, clientId) {
+    if (isAndroidCobalt()) {
+        return serviceRequest('/discord/qr/start', 'POST', {
+            profileId: profileId,
+            profileName: profileName,
+            clientId: clientId
+        }).then((response) => ({ qrUrl: response.qrUrl, state: response.state }));
+    }
+    return beginInlineQr(profileId, profileName, clientId);
+}
+
+export function pollQrAuthorization(state) {
+    if (isAndroidCobalt()) {
+        return serviceRequest('/discord/qr/poll?state=' + encodeURIComponent(state), 'GET').then((response) => ({
+            status: response.status || 'pending',
+            username: response.username,
+            error: response.error
+        })).catch(() => ({ status: 'pending' }));
+    }
+    return pollInlineQr(state);
+}
+
 export function getRedirectUri() {
+    if (isAndroidCobalt()) return 'https://batch-data.github.io/ytu/oauth.html';
     if (rpcMode === 'inline') return getInlineRedirectUri();
     // Must match the redirect URI registered in the Discord application and the
     // one used by the service's OAuth token exchange (localhost, not 127.0.0.1).

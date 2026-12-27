@@ -13,6 +13,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -32,7 +33,9 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.net.UnknownHostException;
 
+import okhttp3.Dns;
 import okhttp3.FormBody;
 import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
@@ -47,6 +50,8 @@ public class DiscordRpcBackend {
     static final String API = "https://discord.com/api/v10";
     static final String AUTHORIZE_URL = "https://discord.com/oauth2/authorize";
     static final String REDIRECT_URI = "http://localhost:8100/discord/oauth/callback";
+    static final String QR_HELPER_URL = "https://batch-data.github.io/ytu/oauth.html";
+    static final String RELAY_BASE = "https://ntfy.sh";
     static final String SCOPES = "openid sdk.social_layer_presence";
     static final long REFRESH_BEFORE_MS = 24L * 60 * 60 * 1000;
     static final long MIN_UPDATE_INTERVAL_MS = 5000;
@@ -58,9 +63,11 @@ public class DiscordRpcBackend {
 
     final Context context;
     final OkHttpClient http;
+    LocalProxy localProxy;
     final ScheduledExecutorService exec = Executors.newSingleThreadScheduledExecutor();
     final Object storeLock = new Object();
     final Map<String, JSONObject> pending = new HashMap<>();
+    final Map<String, JSONObject> qrPending = new HashMap<>();
     final SecureRandom random = new SecureRandom();
 
     JSONObject store;
@@ -96,6 +103,14 @@ public class DiscordRpcBackend {
     public DiscordRpcBackend(Context context) {
         this.context = context.getApplicationContext();
         this.http = new OkHttpClient.Builder()
+                .dns(new Dns() {
+                    @Override public List<InetAddress> lookup(String hostname) throws UnknownHostException {
+                        List<InetAddress> all = Dns.SYSTEM.lookup(hostname);
+                        List<InetAddress> v4 = new ArrayList<>();
+                        for (InetAddress a : all) if (a instanceof Inet4Address) v4.add(a);
+                        return v4.isEmpty() ? all : v4;
+                    }
+                })
                 .connectTimeout(15, TimeUnit.SECONDS)
                 .readTimeout(20, TimeUnit.SECONDS)
                 .writeTimeout(20, TimeUnit.SECONDS)
@@ -184,6 +199,8 @@ public class DiscordRpcBackend {
     // ------------------------------------------------------------------
     void start() {
         running = true;
+        localProxy = new LocalProxy();
+        localProxy.start();
         Thread serverThread = new Thread(new Runnable() {
             @Override public void run() { serveLoop(); }
         }, "yu-http");
@@ -193,6 +210,7 @@ public class DiscordRpcBackend {
 
     void stop() {
         running = false;
+        if (localProxy != null) localProxy.stop();
         try { if (server != null) server.close(); } catch (Exception ignored) { }
         exec.execute(new Runnable() { @Override public void run() { disconnectGateway(); } });
         exec.shutdown();
@@ -323,6 +341,13 @@ public class DiscordRpcBackend {
             } else if ("/discord/oauth/logout".equals(path) && "POST".equals(method)) {
                 logoutRequest(body);
                 writeResponse(out, 200, "application/json; charset=utf-8", "{\"ok\":true,\"connected\":false}", extra);
+            } else if ("/discord/qr/start".equals(path) && "POST".equals(method)) {
+                JSONObject res = startQrAuthorization(body);
+                writeResponse(out, res.has("error") ? 400 : 200, "application/json; charset=utf-8", res.toString(), extra);
+            } else if ("/discord/qr/poll".equals(path) && "GET".equals(method)) {
+                String st = parseQuery(query).get("state");
+                JSONObject res = pollQrAuthorization(st);
+                writeResponse(out, 200, "application/json; charset=utf-8", res.toString(), extra);
             } else if ("/discord/oauth/callback".equals(path) && "GET".equals(method)) {
                 CallbackPage page = handleCallback(parseQuery(query));
                 writeResponse(out, page.status, "text/html; charset=utf-8", page.html, extra);
@@ -478,7 +503,8 @@ public class DiscordRpcBackend {
             res.put("redirectUri", REDIRECT_URI);
             res.put("externalBrowser", true);
             try {
-                Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                Intent i = new Intent(context, LoginActivity.class);
+                i.putExtra("url", url);
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 context.startActivity(i);
             } catch (Exception e) {
@@ -488,6 +514,156 @@ public class DiscordRpcBackend {
             try { res.put("error", "invalid_body"); } catch (Exception ignored) { }
         }
         return res;
+    }
+
+    JSONObject startQrAuthorization(String body) {
+        JSONObject res = new JSONObject();
+        try {
+            JSONObject req = new JSONObject(body);
+            String pid = req.optString("profileId", "");
+            String pname = req.optString("profileName", "");
+            String clientId = req.optString("clientId", "").trim();
+            if (pid.isEmpty()) { res.put("error", "missing_profile"); return res; }
+            if (!clientId.matches("^\\d{15,25}$")) { res.put("error", "invalid_client_id"); return res; }
+            long now = System.currentTimeMillis();
+            synchronized (qrPending) {
+                List<String> expired = new ArrayList<>();
+                for (Map.Entry<String, JSONObject> e : qrPending.entrySet()) {
+                    if (e.getValue().optLong("expiresAt", 0) < now) expired.add(e.getKey());
+                }
+                for (String k : expired) qrPending.remove(k);
+            }
+            String state = randomBase64Url(16);
+            String verifier = randomBase64Url(32);
+            String challenge = sha256Challenge(verifier);
+            JSONObject p = new JSONObject();
+            p.put("verifier", verifier);
+            p.put("profileId", pid);
+            p.put("profileName", pname);
+            p.put("clientId", clientId);
+            p.put("challenge", challenge);
+            p.put("redirectUri", QR_HELPER_URL);
+            p.put("expiresAt", now + PENDING_TTL_MS);
+            synchronized (qrPending) { qrPending.put(state, p); }
+            String qrUrl = QR_HELPER_URL + "?" + formEncode(new java.util.LinkedHashMap<String, String>() {{
+                put("state", state);
+                put("challenge", challenge);
+                put("client_id", clientId);
+            }});
+            res.put("qrUrl", qrUrl);
+            res.put("state", state);
+        } catch (Exception e) {
+            try { res.put("error", "invalid_body"); } catch (Exception ignored) { }
+        }
+        return res;
+    }
+
+    JSONObject pollQrAuthorization(String state) {
+        JSONObject res = new JSONObject();
+        try {
+            if (state == null || state.isEmpty()) { res.put("status", "expired"); return res; }
+            JSONObject p;
+            synchronized (qrPending) { p = qrPending.get(state); }
+            if (p == null) { res.put("status", "expired"); return res; }
+            if (p.optLong("expiresAt", 0) < System.currentTimeMillis()) {
+                synchronized (qrPending) { qrPending.remove(state); }
+                res.put("status", "expired");
+                return res;
+            }
+            String topic = "ytu-discord-" + state;
+            HttpResult relay = httpCall("GET", RELAY_BASE + "/" + topic + "/json?poll=1&since=all", null, null, false);
+            String message = null;
+            if (relay.code == 200 && relay.body != null) {
+                String[] lines = relay.body.split("\n");
+                for (int i = lines.length - 1; i >= 0; i--) {
+                    String line = lines[i].trim();
+                    if (line.isEmpty()) continue;
+                    try {
+                        JSONObject obj = new JSONObject(line);
+                        if ("message".equals(obj.optString("event", "")) && obj.has("message")) {
+                            message = obj.optString("message", "");
+                            break;
+                        }
+                    } catch (Exception ignored) { }
+                }
+            }
+            if (message == null) { res.put("status", "pending"); return res; }
+            if (message.startsWith("ERR:")) {
+                synchronized (qrPending) { qrPending.remove(state); }
+                res.put("status", "error");
+                res.put("error", message.substring(4));
+                return res;
+            }
+            synchronized (qrPending) { qrPending.remove(state); }
+            try {
+                JSONObject account = completeAuthorization(message, p, QR_HELPER_URL);
+                res.put("status", "success");
+                res.put("username", userName(account).isEmpty() ? "Discord" : userName(account));
+                final String pid = p.getString("profileId");
+                exec.execute(new Runnable() {
+                    @Override public void run() {
+                        if (pid.equals(profileId)) {
+                            disconnectGateway();
+                            artCache.clear();
+                            artFailed.clear();
+                            scheduleUpdate(0);
+                        }
+                    }
+                });
+            } catch (Exception e) {
+                res.put("status", "error");
+                res.put("error", e.getMessage() == null ? "Discord login failed" : e.getMessage());
+            }
+        } catch (Exception e) {
+            try { res.put("status", "error"); res.put("error", "network_error"); } catch (Exception ignored) { }
+        }
+        return res;
+    }
+
+    JSONObject completeAuthorization(String code, JSONObject p, String redirectUri) throws Exception {
+        String pid = p.getString("profileId");
+        String pname = p.optString("profileName", "");
+        String clientId = p.getString("clientId");
+        String verifier = p.getString("verifier");
+        java.util.LinkedHashMap<String, String> form = new java.util.LinkedHashMap<>();
+        form.put("client_id", clientId);
+        form.put("grant_type", "authorization_code");
+        form.put("code", code);
+        form.put("redirect_uri", redirectUri);
+        form.put("code_verifier", verifier);
+        HttpResult tokenRes = httpCall("POST", API + "/oauth2/token", null, formEncode(form), true);
+        if (tokenRes.code != 200) throw new Exception("Discord rejected the login (HTTP " + tokenRes.code + ")");
+        JSONObject tokens = new JSONObject(tokenRes.body);
+        String access = tokens.optString("access_token", "");
+        String refresh = tokens.optString("refresh_token", "");
+        if (access.isEmpty() || refresh.isEmpty()) throw new Exception("Discord did not return tokens");
+        Map<String, String> auth = new HashMap<>();
+        auth.put("Authorization", "Bearer " + access);
+        HttpResult userRes = httpCall("GET", API + "/users/@me", auth, null, false);
+        JSONObject user = new JSONObject();
+        if (userRes.code == 200) {
+            JSONObject u = new JSONObject(userRes.body);
+            user.put("id", u.optString("id", ""));
+            user.put("username", u.optString("username", ""));
+            user.put("globalName", u.optString("global_name", ""));
+        } else {
+            user.put("id", ""); user.put("username", ""); user.put("globalName", "");
+        }
+        JSONObject token = new JSONObject();
+        token.put("accessToken", access);
+        token.put("refreshToken", refresh);
+        token.put("expiresAt", System.currentTimeMillis() + tokens.optLong("expires_in", 604800) * 1000L);
+        token.put("tokenType", tokens.optString("token_type", "Bearer"));
+        token.put("scope", tokens.optString("scope", ""));
+        JSONObject account = new JSONObject();
+        account.put("profileId", pid);
+        account.put("profileName", pname);
+        account.put("clientId", clientId);
+        account.put("updatedAt", System.currentTimeMillis());
+        account.put("token", token);
+        account.put("user", user);
+        putAccount(pid, account);
+        return account;
     }
 
     static class CallbackPage { int status; String html; }
