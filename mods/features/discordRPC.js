@@ -227,6 +227,25 @@ function resolveActiveProfile(refreshName) {
                 info.ctorName = identityService.constructor && identityService.constructor.name;
                 const forIn = []; for (const k in identityService) forIn.push(k);
                 info.forIn = forIn.slice(0, 30);
+                info.typeVal = String(identityService.type);
+                const val = identityService.value;
+                info.valueType = typeof val;
+                if (val && typeof val === 'object') {
+                    info.valueKeys = Object.keys(val).slice(0, 30);
+                    const vp = Object.getPrototypeOf(val);
+                    info.valueProto = vp ? Object.getOwnPropertyNames(vp).slice(0, 40) : null;
+                    info.valueGet = typeof val.get;
+                    try { info.valueStr = String(val).slice(0, 120); } catch (e) {}
+                } else {
+                    try { info.valueStr = String(val).slice(0, 200); } catch (e) {}
+                }
+                const other = mappings.get('KabukiInnerTubeClient');
+                info.innerTubeOwn = other ? Object.keys(other).slice(0, 20) : null;
+                info.innerTubeGet = other ? typeof other.fetch : null;
+                if (other && other.value && typeof other.value === 'object') {
+                    info.innerTubeValueKeys = Object.keys(other.value).slice(0, 20);
+                    info.innerTubeValueFetch = typeof other.value.fetch;
+                }
             } catch (e) { info.inspectError = String(e); }
             setProfileDebug(info);
             return resolve(null);
