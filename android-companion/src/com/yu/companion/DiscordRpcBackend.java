@@ -1184,9 +1184,9 @@ public class DiscordRpcBackend {
                 if ("SESSIONS_REPLACE".equals(type)) {
                     JSONArray sessions = message.optJSONArray("d");
                     if (sessions != null) {
-                        Log.i("YuRpc", "SESSIONS_REPLACE own=" + gatewaySessionId + " data=" + sessions);
                         handleSessionsReplace(sessions);
                         refreshEffectiveStatus();
+                        Log.i("YuRpc", "SESSIONS_REPLACE other=" + otherSessionStatus + " presence=" + gatewayStatus);
                     }
                     return;
                 }
@@ -1202,7 +1202,7 @@ public class DiscordRpcBackend {
                     JSONArray initialSessions = d.optJSONArray("sessions");
                     if (initialSessions != null) handleSessionsReplace(initialSessions);
                     gatewayStatus = computeEffectiveStatus();
-                    Log.i("YuRpc", "READY session=" + gatewaySessionId + " preferred=" + preferredStatus + " other=" + otherSessionStatus + " presence=" + gatewayStatus);
+                    Log.i("YuRpc", "READY preferred=" + preferredStatus + " other=" + otherSessionStatus + " presence=" + gatewayStatus);
                     onGatewayReady();
                 } else if ("RESUMED".equals(type)) {
                     onGatewayReady();
