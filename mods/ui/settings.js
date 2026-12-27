@@ -1,4 +1,4 @@
-import { configRead } from '../config.js';
+import { configRead, defaultDiscordCustomActivityName } from '../config.js';
 import { showModal, buttonItem, overlayPanelItemListRenderer, scrollPaneRenderer, overlayMessageRenderer, QrCodeRenderer } from './ytUI.js';
 import qrcode from 'qrcode-npm';
 import { t } from 'i18next';
@@ -296,6 +296,20 @@ export default function modernUI(update, parameters) {
                             name: t('settings.options.discordRPC.activityName.videoTitle'),
                             key: 'discordActivityName',
                             value: 'title'
+                        },
+                        {
+                            name: t('settings.options.discordRPC.activityName.custom'),
+                            subtitle: configRead('discordActivityName') === 'custom'
+                                ? t('settings.options.discordRPC.activityName.customCurrent', { name: configRead('discordCustomActivityName') || defaultDiscordCustomActivityName })
+                                : t('settings.options.discordRPC.activityName.customSubtitle'),
+                            icon: 'EDIT',
+                            value: null,
+                            action: {
+                                customAction: {
+                                    action: 'DISCORD_ACTIVITY_NAME_EDIT',
+                                    parameters: {}
+                                }
+                            }
                         }
                     ]
                 },

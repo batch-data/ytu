@@ -428,7 +428,7 @@ export function getOptionsSnapshot() {
         enabled: configRead('enableDiscordRPC') !== false,
         applicationId: getConfiguredApplicationId(),
         activityName: String(configRead('discordActivityName') || 'youtube_unchanged'),
-        customActivityName: String(configRead('discordCustomActivityName') || '{video.name}'),
+        customActivityName: String(configRead('discordCustomActivityName') || 'YouTube Unchanged on TV'),
         detailsTemplate: String(configRead('discordDetailsTemplate') || '{video.name}'),
         stateTemplate: String(configRead('discordStateTemplate') || '{channel.name}'),
         buttonLabel: String(configRead('discordButtonLabel') || 'Watch on YouTube'),

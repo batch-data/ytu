@@ -5,6 +5,7 @@ const IS_ANDROID_TV_COBALT = !!(window.h5vcc && window.h5vcc.tizentube) && /Andr
 // Discord application created for this personal YouTube Unchanged build.
 // Can still be overridden from Settings > Discord Rich Presence > Discord Application ID.
 export const defaultDiscordApplicationId = '1586714155044306966';
+export const defaultDiscordCustomActivityName = 'YouTube Unchanged on TV';
 const defaultConfig = {
   enableAdBlock: true,
   enableSponsorBlock: true,
@@ -85,7 +86,7 @@ const defaultConfig = {
   discordHideWhenPaused: true,
   discordAnimatedArtwork: false,
   discordActivityName: 'youtube_unchanged',
-  discordCustomActivityName: '{video.name}',
+  discordCustomActivityName: defaultDiscordCustomActivityName,
   discordDetailsTemplate: '{video.name}',
   discordStateTemplate: '{channel.name}',
   discordButtonLabel: 'Watch on YouTube',
@@ -98,6 +99,10 @@ try {
 } catch (err) {
   console.warn('Config read failed:', err);
   localConfig = defaultConfig;
+}
+// Migrate the old default custom-name placeholder to the new default.
+if (localConfig && localConfig.discordCustomActivityName === '{video.name}') {
+  localConfig.discordCustomActivityName = defaultDiscordCustomActivityName;
 }
 
 export function configRead(key) {

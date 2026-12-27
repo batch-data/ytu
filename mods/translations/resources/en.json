@@ -250,10 +250,13 @@
                 "activityName": {
                     "title": "Activity Name",
                     "subtitle": "Name shown as \"Watching ...\" on your Discord profile",
-                    "youtubeUnchanged": "YouTube Unchanged",
+                    "youtubeUnchanged": "YouTube Unchanged on TV",
                     "youtube": "YouTube",
                     "channel": "Channel Name",
-                    "videoTitle": "Video Title"
+                    "videoTitle": "Video Title",
+                    "custom": "Custom…",
+                    "customSubtitle": "Type your own activity name",
+                    "customCurrent": "Custom: {{name}}"
                 },
                 "aboutTitle": "How to Set Up Discord",
                 "aboutSubtitle": "Setup and troubleshooting",
@@ -262,7 +265,7 @@
                 "refreshSubtitle": "Check the Discord connection again",
                 "notSignedIn": "No YouTube profile is signed in. Sign in to YouTube first, then connect a Discord account to that profile.",
                 "currentProfile": "YouTube profile: {{profile}}",
-                "serviceUnavailable": "The Discord Rich Presence service is not running. On Tizen, launch YouTube Unchanged from TizenBrew (or the standalone app). On Android TV / Mi Box S, install and open the YouTube Unchanged Companion app first.",
+                "serviceUnavailable": "The Discord Rich Presence service is not running yet. Reopen YouTube Unchanged from the launcher; the service starts automatically with the app (on Tizen, launch it from TizenBrew or the standalone app).",
                 "needApplicationId": "Set your Discord Application ID first. Only one Application ID is needed for all YouTube profiles.",
                 "connectedAs": "Connected as {{username}}",
                 "logout": "Log Out Discord Account",
@@ -305,7 +308,7 @@
                     "setup1": "1. Create an application at discord.com/developers/applications, copy its Application ID and enter it above.",
                     "redirect": "2. Add this redirect URI under OAuth2 > Redirects: {{uri}}",
                     "redirectBoth": "Other redirect URIs: TizenBrew uses http://localhost:8085/discord/oauth/callback. Tizen standalone uses http://localhost:8100/discord/oauth/callback. Android TV / Mi Box S QR login uses https://batch-data.github.io/ytu/oauth.html. Add the one(s) you need.",
-                    "setup2": "3. Under OAuth2, enable \"Public Client\". Under Games > Social SDK, submit the short form to unlock the sdk.social_layer_presence scope. 4. Press \"Connect Discord Account\". On Tizen you will sign in to Discord in this browser. On Android TV / Mi Box S, make sure the YouTube Unchanged Companion app is installed, then scan the QR code on the TV with your phone and approve. 5. In Discord, enable \"Share your detected activities with others\" under Activity Privacy.",
+                    "setup2": "3. Under OAuth2, enable \"Public Client\". Under Games > Social SDK, submit the short form to unlock the sdk.social_layer_presence scope. 4. Press \"Connect Discord Account\". On Tizen you will sign in to Discord in this browser. On Android TV / Mi Box S, a QR code appears on the TV; scan it with your phone and approve. 5. In Discord, enable \"Share your detected activities with others\" under Activity Privacy.",
                     "privacy": "Discord tokens are stored only on this TV in the YouTube Unchanged service, never in YouTube's website storage. Logging out revokes the authorization.",
                     "troubleshoot": "If the presence does not appear: make sure the video is actually playing, check that the linked Discord account belongs to the active YouTube profile, and turn on Activity Privacy > \"Share your detected activities with others\". Live streams show elapsed time only."
                 },
@@ -320,7 +323,27 @@
                 "qrDoneSubtitle": "Open Discord Account",
                 "qrTryAgain": "Show a New QR Code",
                 "qrTryAgainSubtitle": "Try connecting Discord again",
-                "qrScanShort": "Scan with your phone to link Discord to \"{{profile}}\"."
+                "qrScanShort": "Scan with your phone to link Discord to \"{{profile}}\".",
+                "customName": {
+                    "title": "Custom Activity Name",
+                    "subtitle": "Shown after \"Watching\" on your Discord profile",
+                    "previewPrefix": "Watching",
+                    "hint": "Use {video.name} or {channel.name} to insert the video title or channel name.",
+                    "space": "Space",
+                    "backspace": "Backspace",
+                    "clear": "Clear",
+                    "videoPlaceholder": "{video.name}",
+                    "channelPlaceholder": "{channel.name}",
+                    "save": "Save",
+                    "saveSubtitle": "Use this as your Discord activity name",
+                    "reset": "Reset to Default",
+                    "resetSubtitle": "Discord will show: Watching YouTube Unchanged on TV",
+                    "cancel": "Cancel",
+                    "savedTitle": "Activity name saved",
+                    "savedSubtitle": "Discord will now show: Watching {{name}}",
+                    "resetTitle": "Activity name reset",
+                    "counter": "{{count}}/128"
+                }
             },
             "credits": {
                 "title": "Credits",

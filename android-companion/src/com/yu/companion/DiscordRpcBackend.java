@@ -59,7 +59,7 @@ public class DiscordRpcBackend {
     static final long PENDING_TTL_MS = 15L * 60 * 1000;
     static final int MAX_TEXT = 128;
     static final int MAX_BUTTON = 32;
-    static final String DEFAULT_ACTIVITY_NAME = "YouTube Unchanged";
+    static final String DEFAULT_ACTIVITY_NAME = "YouTube Unchanged on TV";
     static final String CUSTOM_UA = "YouTubeUnchanged-Companion/1.0";
 
     final Context context;
@@ -935,7 +935,7 @@ public class DiscordRpcBackend {
             opts.put("enabled", rawOpts.optBoolean("enabled", true));
             opts.put("applicationId", rawOpts.optString("applicationId", ""));
             opts.put("activityName", rawOpts.optString("activityName", "youtube_unchanged"));
-            opts.put("customActivityName", rawOpts.optString("customActivityName", ""));
+            opts.put("customActivityName", rawOpts.optString("customActivityName", DEFAULT_ACTIVITY_NAME));
             opts.put("detailsTemplate", rawOpts.optString("detailsTemplate", "{video.name}"));
             opts.put("stateTemplate", rawOpts.optString("stateTemplate", "{channel.name}"));
             opts.put("buttonLabel", rawOpts.optString("buttonLabel", "Watch on YouTube"));
@@ -1340,9 +1340,10 @@ public class DiscordRpcBackend {
         String kind = options.optString("activityName", "youtube_unchanged");
         String name;
         if ("youtube".equals(kind)) name = "YouTube";
+        else if ("youtube_unchanged_short".equals(kind)) name = "YouTube Unchanged";
         else if ("channel".equals(kind)) name = track.optString("channel", "");
         else if ("title".equals(kind)) name = track.optString("title", "");
-        else if ("custom".equals(kind)) name = renderTemplate(options.optString("customActivityName", "{video.name}"), track, "{video.name}");
+        else if ("custom".equals(kind)) name = renderTemplate(options.optString("customActivityName", DEFAULT_ACTIVITY_NAME), track, DEFAULT_ACTIVITY_NAME);
         else name = DEFAULT_ACTIVITY_NAME;
         name = name == null ? "" : name.trim();
         if (name.isEmpty()) name = DEFAULT_ACTIVITY_NAME;

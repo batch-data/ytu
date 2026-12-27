@@ -22,6 +22,7 @@ import {
     checkQrNow
 } from './ui/discordRPCUI.js';
 import { showCreditsOverlay } from './ui/creditsUI.js';
+import { openActivityNameEditor } from './ui/activityNameUI.js';
 
 export default function resolveCommand(cmd, _) {
     // resolveCommand function is pretty OP, it can do from opening modals, changing client settings and way more.
@@ -366,6 +367,9 @@ function customAction(action, parameters) {
             break;
         case 'SHOW_CREDITS':
             showCreditsOverlay();
+            break;
+        case 'DISCORD_ACTIVITY_NAME_EDIT':
+            openActivityNameEditor();
             break;
         case 'SCREEN_OFF':
             for (const child of document.body.children) {

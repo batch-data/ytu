@@ -33,7 +33,7 @@ var GATEWAY_BASE_URL = process.env.YOUTUBE_UNCHANGED_GATEWAY_BASE_URL || 'wss://
 var GATEWAY_PATH = '/?v=10&encoding=json';
 var OAUTH_SCOPES = 'openid sdk.social_layer_presence';
 var USER_AGENT = 'YouTubeUnchanged/1.0';
-var DEFAULT_ACTIVITY_NAME = 'YouTube Unchanged';
+var DEFAULT_ACTIVITY_NAME = 'YouTube Unchanged on TV';
 
 var REFRESH_BEFORE_EXPIRY_MS = 24 * 60 * 60 * 1000;
 var MIN_UPDATE_INTERVAL_MS = 5000;
@@ -1118,9 +1118,10 @@ function attachDiscordRpc(app, options) {
         var name = '';
         if (kind === 'youtube') name = 'YouTube';
         else if (kind === 'youtube_unchanged') name = DEFAULT_ACTIVITY_NAME;
+        else if (kind === 'youtube_unchanged_short') name = 'YouTube Unchanged';
         else if (kind === 'channel') name = track.channel;
         else if (kind === 'title') name = track.title;
-        else if (kind === 'custom') name = renderTemplate(options.customActivityName || '{video.name}', track);
+        else if (kind === 'custom') name = renderTemplate(options.customActivityName || DEFAULT_ACTIVITY_NAME, track);
         else name = DEFAULT_ACTIVITY_NAME;
         name = trimText(name);
         if (!name) name = DEFAULT_ACTIVITY_NAME;
@@ -1565,7 +1566,7 @@ function attachDiscordRpc(app, options) {
                 enabled: rawOptions.enabled !== false,
                 applicationId: asString(rawOptions.applicationId),
                 activityName: asString(rawOptions.activityName) || 'youtube_unchanged',
-                customActivityName: asString(rawOptions.customActivityName) || '',
+                customActivityName: asString(rawOptions.customActivityName) || DEFAULT_ACTIVITY_NAME,
                 detailsTemplate: asString(rawOptions.detailsTemplate) || '{video.name}',
                 stateTemplate: asString(rawOptions.stateTemplate) || '{channel.name}',
                 buttonLabel: asString(rawOptions.buttonLabel) || 'Watch on YouTube',

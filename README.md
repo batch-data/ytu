@@ -17,7 +17,7 @@
     - Shows the video you are watching (title, channel, thumbnail, elapsed/remaining time, Watch button) on your Discord profile, like YouTube Morphe.
     - Links a **different Discord account to each YouTube profile**. If the active YouTube profile has no linked Discord account, nothing is sent to Discord.
     - Connect or log out from **Settings → Discord Rich Presence → Discord Account**.
-    - Optional animated preview, activity name, timestamps, buttons, hide-when-paused.
+    - Optional animated preview, activity names (default `Watching YouTube Unchanged on TV`, or YouTube / channel / video title / fully custom text), timestamps, buttons, hide-when-paused.
     - See [Discord Rich Presence setup](docs/DISCORD_RPC.md).
 - 🎨 Rebranded as **YouTube Unchanged** with a refreshed logo, header and app icon.
 
@@ -33,7 +33,7 @@ This is patched TizenTube Cobalt with YouTube Unchanged branding, loading this f
 1. Uninstall the official TizenTube Cobalt (different signing key; its app data is not kept).
 2. In your Discord application → OAuth2 → Redirects, add **`https://batch-data.github.io/ytu/oauth.html`** (for the phone QR login).
 3. Install `YouTube-Unchanged-MiBoxS.apk` on the Mi Box (no extra app required).
-4. Open YouTube Unchanged → Settings → YouTube Unchanged Settings → Discord Rich Presence → Discord Account → Connect Discord Account. A QR code appears on the TV; scan it with your phone, approve the Discord login on your phone, and the TV connects automatically.
+4. Open YouTube Unchanged → Settings → YouTube Unchanged Settings → Discord Rich Presence → Discord Account → Connect Discord Account. A Telegram-style QR code (with the YouTube Unchanged logo) appears on the TV; scan it with your phone, approve the Discord login on your phone, and the TV connects automatically.
 
 
 ## 📥 Installation / Updating

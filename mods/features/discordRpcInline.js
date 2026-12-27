@@ -24,7 +24,7 @@ const GATEWAY_BASE_URL = 'wss://gateway.discord.gg';
 const GATEWAY_QUERY = '/?v=10&encoding=json';
 const OAUTH_SCOPES = 'openid sdk.social_layer_presence';
 const USER_AGENT = 'YouTubeUnchanged/1.0';
-const DEFAULT_ACTIVITY_NAME = 'YouTube Unchanged';
+const DEFAULT_ACTIVITY_NAME = 'YouTube Unchanged on TV';
 
 const REFRESH_BEFORE_EXPIRY_MS = 24 * 60 * 60 * 1000;
 const MIN_UPDATE_INTERVAL_MS = 5000;
@@ -867,9 +867,10 @@ function resolveActivityName(track) {
     const kind = options.activityName || 'youtube_unchanged';
     let name = '';
     if (kind === 'youtube') name = 'YouTube';
+    else if (kind === 'youtube_unchanged_short') name = 'YouTube Unchanged';
     else if (kind === 'channel') name = track.channel;
     else if (kind === 'title') name = track.title;
-    else if (kind === 'custom') name = renderTemplate(options.customActivityName || '{video.name}', track);
+    else if (kind === 'custom') name = renderTemplate(options.customActivityName || DEFAULT_ACTIVITY_NAME, track);
     else name = DEFAULT_ACTIVITY_NAME;
     name = trimText(name);
     return truncate(name || DEFAULT_ACTIVITY_NAME, MAX_ACTIVITY_TEXT);
@@ -1014,7 +1015,7 @@ export function setInlineState(body) {
         enabled: rawOptions.enabled !== false,
         applicationId: asString(rawOptions.applicationId),
         activityName: asString(rawOptions.activityName) || 'youtube_unchanged',
-        customActivityName: asString(rawOptions.customActivityName) || '',
+        customActivityName: asString(rawOptions.customActivityName) || DEFAULT_ACTIVITY_NAME,
         detailsTemplate: asString(rawOptions.detailsTemplate) || '{video.name}',
         stateTemplate: asString(rawOptions.stateTemplate) || '{channel.name}',
         buttonLabel: asString(rawOptions.buttonLabel) || 'Watch on YouTube',

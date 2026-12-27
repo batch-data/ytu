@@ -56,7 +56,7 @@ TizenTube/YouTube Unchanged Tizen builds cannot be installed on Android TV. On a
 - Uninstall the official TizenTube Cobalt app first (different signing key, so Android will not allow an in-place update; its app data is not kept).
 - The Discord service is embedded in the single **YouTube-Unchanged-MiBoxS.apk** (no separate companion app needed). It starts automatically with the app and listens on `127.0.0.1:8100` (kept because YouTube TV's CSP blocks direct Discord connections and navigation).
 - In your Discord application's OAuth2 → Redirects, add `https://batch-data.github.io/ytu/oauth.html` for the phone QR login.
-- Connect Discord in Settings → Discord Rich Presence → Discord Account. A QR code is shown on the TV. Scan it with your phone's camera, sign in to Discord on the phone, and approve. The phone helper page relays the one-time authorization code to the embedded service (via a streaming ntfy.adminforge.de subscription); the service exchanges it with PKCE and stores the link for that YouTube profile. The TV updates automatically.
+- Connect Discord in Settings → Discord Rich Presence → Discord Account. A Telegram-style QR code with the YouTube Unchanged logo is shown on the TV. Scan it with your phone's camera, sign in to Discord on the phone, and approve. The phone helper page relays the one-time authorization code to the embedded service (via a streaming ntfy.adminforge.de subscription); the service exchanges it with PKCE and stores the link for that YouTube profile. The TV updates automatically.
 - If you also use the standalone Tizen app, its redirect URI `http://localhost:8100/discord/oauth/callback` stays useful there; Android TV mode uses the helper page URI above.
 
 ## Discord Rich Presence

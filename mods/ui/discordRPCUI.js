@@ -3,8 +3,8 @@
  */
 
 import { t } from 'i18next';
-import qrcode from 'qrcode-npm';
 import { configRead, configWrite } from '../config.js';
+import { renderStyledQr } from './qrStyle.js';
 import {
     showModal,
     buttonItem,
@@ -342,16 +342,7 @@ export function confirmDiscordConnect() {
 }
 
 function makeQrImage(text) {
-    try {
-        const qr = qrcode.qrcode(10, 'M');
-        qr.addData(text);
-        qr.make();
-        const tag = qr.createImgTag(8, 8);
-        const match = tag.match(/src="([^"]+)"/);
-        return match ? match[1] : '';
-    } catch (e) {
-        return '';
-    }
+    return renderStyledQr(text);
 }
 
 function stopQrPolling() {
