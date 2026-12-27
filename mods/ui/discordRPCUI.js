@@ -304,7 +304,21 @@ export function showDiscordConnectConfirm() {
 
 export function confirmDiscordConnect() {
     startDiscordConnect().then((authorizeUrl) => {
-        window.location.href = authorizeUrl;
+        return resolveRpcMode().then((mode) => {
+            if (mode === 'inline') {
+                // Cobalt's YouTube TV CSP (h5vcc-location-src) blocks top-level navigation
+                // to discord.com, so try a new Cobalt window first and fall back to location.
+                let opened = null;
+                try { opened = window.open(authorizeUrl, '_blank'); } catch (e) { opened = null; }
+                if (opened) {
+                    try { opened.focus(); } catch (e) { }
+                } else {
+                    window.location.href = authorizeUrl;
+                }
+            } else {
+                window.location.href = authorizeUrl;
+            }
+        });
     }).catch((err) => {
         const code = err && err.code;
         if (code === 'not_signed_in') {
