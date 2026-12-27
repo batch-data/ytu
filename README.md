@@ -21,6 +21,20 @@
     - See [Discord Rich Presence setup](docs/DISCORD_RPC.md).
 - 🎨 Rebranded as **YouTube Unchanged** with a refreshed logo, header and app icon.
 
+## 📺 Android TV / Mi Box S APK
+
+Download from the [v2.0.3-ytu release](https://github.com/batch-data/ytu/releases/tag/v2.0.3-ytu):
+
+- **Mi Box S (1st gen / 32-bit ARM Android TV):** [`YouTube-Unchanged-MiBoxS.apk`](https://github.com/batch-data/ytu/releases/latest/download/YouTube-Unchanged-MiBoxS.apk)
+- **64-bit ARM Android TV:** [`YouTube-Unchanged-MiBoxS-arm64.apk`](https://github.com/batch-data/ytu/releases/latest/download/YouTube-Unchanged-MiBoxS-arm64.apk)
+
+This is patched TizenTube Cobalt with YouTube Unchanged branding, loading this fork's `dist/userScript.js` via jsDelivr. It includes in-page Discord Rich Presence (no local service needed).
+
+1. Uninstall the official TizenTube Cobalt (different signing key; its app data is not kept).
+2. In your Discord application → OAuth2 → Redirects, add **`https://www.youtube.com/tv`**.
+3. Install the APK on the Mi Box S.
+4. Open **YouTube Unchanged → Settings → Discord Rich Presence → Discord Account → Connect Discord Account** and log in with Discord.
+
 ## 📥 Installation / Updating
 
 See the [Installation Guide](docs/README.md).
