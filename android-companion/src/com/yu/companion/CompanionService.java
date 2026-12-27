@@ -27,7 +27,7 @@ public class CompanionService extends Service {
         Notification notification = builder
                 .setContentTitle("YouTube Unchanged Companion")
                 .setContentText("Discord Rich Presence service is running")
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(getApplicationInfo().icon)
                 .setOngoing(true)
                 .build();
         startForeground(1, notification);

@@ -35,7 +35,7 @@
 
   function publish(stateValue, text) {
     return new Promise(function (resolve) {
-      var url = 'https://ntfy.sh/ytu-discord-' + encodeURIComponent(stateValue) + '/publish?message=' + encodeURIComponent(text) + '&_=' + Date.now();
+      var url = 'https://ntfy.adminforge.de/ytu-discord-' + encodeURIComponent(stateValue) + '/publish?message=' + encodeURIComponent(text) + '&_=' + Date.now();
       var img = new Image();
       var done = false;
       function finish() { if (done) return; done = true; resolve(); }

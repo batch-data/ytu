@@ -44,6 +44,7 @@ import okhttp3.RequestBody;
 import okhttp3.Response;
 import okhttp3.WebSocket;
 import okhttp3.WebSocketListener;
+import okio.BufferedSource;
 
 public class DiscordRpcBackend {
     static final int PORT = 8100;
@@ -51,7 +52,7 @@ public class DiscordRpcBackend {
     static final String AUTHORIZE_URL = "https://discord.com/oauth2/authorize";
     static final String REDIRECT_URI = "http://localhost:8100/discord/oauth/callback";
     static final String QR_HELPER_URL = "https://batch-data.github.io/ytu/oauth.html";
-    static final String RELAY_BASE = "https://ntfy.sh";
+    static final String RELAY_BASE = "https://ntfy.adminforge.de";
     static final String SCOPES = "openid sdk.social_layer_presence";
     static final long REFRESH_BEFORE_MS = 24L * 60 * 60 * 1000;
     static final long MIN_UPDATE_INTERVAL_MS = 5000;
@@ -68,6 +69,7 @@ public class DiscordRpcBackend {
     final Object storeLock = new Object();
     final Map<String, JSONObject> pending = new HashMap<>();
     final Map<String, JSONObject> qrPending = new HashMap<>();
+    final Map<String, okhttp3.Call> qrCalls = new HashMap<>();
     final SecureRandom random = new SecureRandom();
 
     JSONObject store;
@@ -544,7 +546,11 @@ public class DiscordRpcBackend {
             p.put("challenge", challenge);
             p.put("redirectUri", QR_HELPER_URL);
             p.put("expiresAt", now + PENDING_TTL_MS);
+            p.put("status", "pending");
+            p.put("username", "");
+            p.put("error", "");
             synchronized (qrPending) { qrPending.put(state, p); }
+            startQrStream(state, p);
             String qrUrl = QR_HELPER_URL + "?" + formEncode(new java.util.LinkedHashMap<String, String>() {{
                 put("state", state);
                 put("challenge", challenge);
@@ -565,59 +571,98 @@ public class DiscordRpcBackend {
             JSONObject p;
             synchronized (qrPending) { p = qrPending.get(state); }
             if (p == null) { res.put("status", "expired"); return res; }
-            if (p.optLong("expiresAt", 0) < System.currentTimeMillis()) {
-                synchronized (qrPending) { qrPending.remove(state); }
-                res.put("status", "expired");
-                return res;
-            }
-            String topic = "ytu-discord-" + state;
-            HttpResult relay = httpCall("GET", RELAY_BASE + "/" + topic + "/json?poll=1&since=all", null, null, false);
-            String message = null;
-            if (relay.code == 200 && relay.body != null) {
-                String[] lines = relay.body.split("\n");
-                for (int i = lines.length - 1; i >= 0; i--) {
-                    String line = lines[i].trim();
-                    if (line.isEmpty()) continue;
-                    try {
-                        JSONObject obj = new JSONObject(line);
-                        if ("message".equals(obj.optString("event", "")) && obj.has("message")) {
-                            message = obj.optString("message", "");
-                            break;
-                        }
-                    } catch (Exception ignored) { }
+            synchronized (p) {
+                if (p.optLong("expiresAt", 0) < System.currentTimeMillis()) {
+                    synchronized (qrPending) { qrPending.remove(state); }
+                    cancelQrStream(state);
+                    res.put("status", "expired");
+                    return res;
+                }
+                String status = p.optString("status", "pending");
+                if ("success".equals(status)) {
+                    res.put("status", "success");
+                    res.put("username", p.optString("username", "Discord"));
+                    synchronized (qrPending) { qrPending.remove(state); }
+                    cancelQrStream(state);
+                } else if ("error".equals(status)) {
+                    res.put("status", "error");
+                    res.put("error", p.optString("error", "Discord login failed"));
+                    synchronized (qrPending) { qrPending.remove(state); }
+                    cancelQrStream(state);
+                } else {
+                    res.put("status", "pending");
                 }
             }
-            if (message == null) { res.put("status", "pending"); return res; }
-            if (message.startsWith("ERR:")) {
-                synchronized (qrPending) { qrPending.remove(state); }
-                res.put("status", "error");
-                res.put("error", message.substring(4));
-                return res;
-            }
-            synchronized (qrPending) { qrPending.remove(state); }
-            try {
-                JSONObject account = completeAuthorization(message, p, QR_HELPER_URL);
-                res.put("status", "success");
-                res.put("username", userName(account).isEmpty() ? "Discord" : userName(account));
-                final String pid = p.getString("profileId");
-                exec.execute(new Runnable() {
-                    @Override public void run() {
-                        if (pid.equals(profileId)) {
-                            disconnectGateway();
-                            artCache.clear();
-                            artFailed.clear();
-                            scheduleUpdate(0);
-                        }
-                    }
-                });
-            } catch (Exception e) {
-                res.put("status", "error");
-                res.put("error", e.getMessage() == null ? "Discord login failed" : e.getMessage());
-            }
         } catch (Exception e) {
-            try { res.put("status", "error"); res.put("error", "network_error"); } catch (Exception ignored) { }
+            try { res.put("status", "pending"); } catch (Exception ignored) { }
         }
         return res;
+    }
+
+    void cancelQrStream(String state) {
+        okhttp3.Call c;
+        synchronized (qrCalls) { c = qrCalls.remove(state); }
+        if (c != null) { try { c.cancel(); } catch (Exception ignored) { } }
+    }
+
+    void startQrStream(final String state, final JSONObject p) {
+        Thread t = new Thread(new Runnable() {
+            @Override public void run() {
+                okhttp3.Call call = null;
+                try {
+                    Request req = new Request.Builder().url(RELAY_BASE + "/ytu-discord-" + state + "/json").build();
+                    call = http.newCall(req);
+                    synchronized (qrCalls) { qrCalls.put(state, call); }
+                    Response resp = call.execute();
+                    if (resp.code() != 200 || resp.body() == null) {
+                        synchronized (p) { p.put("status", "error"); p.put("error", "Relay unavailable (HTTP " + resp.code() + ")"); }
+                        return;
+                    }
+                    okio.BufferedSource source = resp.body().source();
+                    String line;
+                    while ((line = source.readUtf8Line()) != null) {
+                        line = line.trim();
+                        if (line.isEmpty()) continue;
+                        JSONObject obj;
+                        try { obj = new JSONObject(line); } catch (Exception e) { continue; }
+                        if (!"message".equals(obj.optString("event", "")) || !obj.has("message")) continue;
+                        String message = obj.optString("message", "");
+                        if (message.startsWith("ERR:")) {
+                            synchronized (p) { p.put("status", "error"); p.put("error", message.substring(4)); }
+                        } else {
+                            try {
+                                JSONObject account = completeAuthorization(message, p, QR_HELPER_URL);
+                                final String pid = p.getString("profileId");
+                                synchronized (p) {
+                                    p.put("status", "success");
+                                    p.put("username", userName(account).isEmpty() ? "Discord" : userName(account));
+                                }
+                                exec.execute(new Runnable() {
+                                    @Override public void run() {
+                                        if (pid.equals(profileId)) {
+                                            disconnectGateway();
+                                            artCache.clear();
+                                            artFailed.clear();
+                                            scheduleUpdate(0);
+                                        }
+                                    }
+                                });
+                            } catch (Exception e) {
+                                synchronized (p) { p.put("status", "error"); p.put("error", e.getMessage() == null ? "Discord login failed" : e.getMessage()); }
+                            }
+                        }
+                        break;
+                    }
+                } catch (Exception e) {
+                    try { synchronized (p) { if ("pending".equals(p.optString("status", "pending"))) { p.put("status", "pending"); } } } catch (Exception ignored) { }
+                } finally {
+                    synchronized (qrCalls) { qrCalls.remove(state); }
+                    if (call != null && !call.isCanceled()) { try { call.cancel(); } catch (Exception ignored) { } }
+                }
+            }
+        }, "yu-qr-" + state);
+        t.setDaemon(true);
+        t.start();
     }
 
     JSONObject completeAuthorization(String code, JSONObject p, String redirectUri) throws Exception {
