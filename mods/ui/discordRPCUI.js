@@ -318,6 +318,8 @@ export function showDiscordConnectConfirm() {
 
 export function confirmDiscordConnect() {
     startDiscordConnect().then((authorizeUrl) => {
+        // On Android TV the Companion app already opened the external browser.
+        if (window.h5vcc && window.h5vcc.tizentube && /Android/i.test(navigator.userAgent || '')) return;
         window.location.href = authorizeUrl;
     }).catch((err) => {
         const code = err && err.code;

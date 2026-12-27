@@ -62,25 +62,12 @@ export function getServiceBase() {
 }
 
 export function resolveRpcMode() {
-    if (rpcMode) return Promise.resolve(rpcMode);
-    if (rpcModePromise) return rpcModePromise;
-    // Only Cobalt builds with the TizenTube native bridge can possibly be Android TV.
-    const hasCobaltBridge = !!(window.h5vcc && window.h5vcc.tizentube);
-    if (!hasCobaltBridge) {
-        rpcMode = 'service';
-        return Promise.resolve(rpcMode);
-    }
-    // Tizen standalone Cobalt has the local service; Android TV / Mi Box S Cobalt does not.
-    const probe = fetch(getServiceBase() + '/discord/status', { cache: 'no-store' })
-        .then((response) => (response.ok ? 'service' : null))
-        .catch(() => null);
-    const timeout = new Promise((resolve) => setTimeout(() => resolve(null), 700));
-    rpcModePromise = Promise.race([probe, timeout]).then((result) => {
-        rpcMode = result === 'service' ? 'service' : 'inline';
-        rpcModePromise = null;
-        return rpcMode;
-    });
-    return rpcModePromise;
+    // On Android TV / Mi Box S the patched Cobalt app cannot reach discord.com
+    // directly because of the YouTube TV CSP. The YouTube Unchanged Companion app
+    // provides the local service on 127.0.0.1:8100 (allowed by the CSP), so both
+    // Tizen and Android TV use the same local-service transport.
+    rpcMode = 'service';
+    return Promise.resolve(rpcMode);
 }
 
 export function getRedirectUri() {
