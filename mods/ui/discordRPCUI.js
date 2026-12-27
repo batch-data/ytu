@@ -3,6 +3,7 @@
  */
 
 import { t } from 'i18next';
+import qrcode from 'qrcode-npm';
 import { configRead, configWrite } from '../config.js';
 import {
     showModal,
@@ -10,6 +11,7 @@ import {
     overlayPanelItemListRenderer,
     overlayMessageRenderer,
     scrollPaneRenderer,
+    QrCodeRenderer,
     showToast
 } from './ytUI.js';
 import {
@@ -24,13 +26,19 @@ import {
     forcePublish,
     resolveRpcMode
 } from '../features/discordRPC.js';
+import { beginQrAuthorization, pollQrAuthorization } from '../features/discordRpcInline.js';
 
 const ACCOUNT_MODAL_ID = 'tt-discord-account';
 const APPID_MODAL_ID = 'tt-discord-appid';
 const CONNECT_MODAL_ID = 'tt-discord-connect-confirm';
+const QR_MODAL_ID = 'tt-discord-qr';
 
 let appIdDraft = '';
 let appIdError = '';
+let qrPollTimer = null;
+let qrCurrentState = null;
+let qrProfile = null;
+let qrUrl = '';
 
 function action(name, parameters) {
     return { customAction: { action: name, parameters: parameters || {} } };
@@ -270,7 +278,9 @@ function renderDiscordAboutModal() {
 }
 
 export function showDiscordConnectConfirm() {
-    refreshProfile(true).then((profile) => {
+    Promise.all([refreshProfile(true, true), resolveRpcMode()]).then((results) => {
+        const profile = results[0];
+        const mode = results[1];
         if (!profile) {
             showToast(t('settings.options.discordRPC.notSignedInTitle'), t('settings.options.discordRPC.notSignedInSubtitle'));
             return;
@@ -279,6 +289,10 @@ export function showDiscordConnectConfirm() {
         if (!validApplicationId(applicationId)) {
             showToast(t('settings.options.discordRPC.needApplicationIdTitle'), t('settings.options.discordRPC.needApplicationIdSubtitle'));
             showDiscordAppIdModal(false);
+            return;
+        }
+        if (mode === 'inline') {
+            startQrConnect(profile);
             return;
         }
         showModal({
@@ -304,21 +318,7 @@ export function showDiscordConnectConfirm() {
 
 export function confirmDiscordConnect() {
     startDiscordConnect().then((authorizeUrl) => {
-        return resolveRpcMode().then((mode) => {
-            if (mode === 'inline') {
-                // Cobalt's YouTube TV CSP (h5vcc-location-src) blocks top-level navigation
-                // to discord.com, so try a new Cobalt window first and fall back to location.
-                let opened = null;
-                try { opened = window.open(authorizeUrl, '_blank'); } catch (e) { opened = null; }
-                if (opened) {
-                    try { opened.focus(); } catch (e) { }
-                } else {
-                    window.location.href = authorizeUrl;
-                }
-            } else {
-                window.location.href = authorizeUrl;
-            }
-        });
+        window.location.href = authorizeUrl;
     }).catch((err) => {
         const code = err && err.code;
         if (code === 'not_signed_in') {
@@ -333,6 +333,153 @@ export function confirmDiscordConnect() {
             showToast(t('settings.options.discordRPC.connectFailedTitle'), t('settings.options.discordRPC.connectFailedSubtitle'));
             showDiscordAccountModal(true);
         }
+    });
+}
+
+function makeQrImage(text) {
+    try {
+        const qr = qrcode.qrcode(10, 'M');
+        qr.addData(text);
+        qr.make();
+        const tag = qr.createImgTag(8, 8);
+        const match = tag.match(/src="([^"]+)"/);
+        return match ? match[1] : '';
+    } catch (e) {
+        return '';
+    }
+}
+
+function stopQrPolling() {
+    if (qrPollTimer) {
+        clearTimeout(qrPollTimer);
+        qrPollTimer = null;
+    }
+    qrCurrentState = null;
+}
+
+function showQrModal(profile, qrUrlValue, status, extra, update) {
+    const items = [];
+    if (status === 'waiting') {
+        items.push(overlayMessageRenderer(t('settings.options.discordRPC.qrScanMessage', { profile: profile.name })));
+        const qrImage = makeQrImage(qrUrlValue);
+        if (qrImage) items.push(QrCodeRenderer(qrImage));
+        items.push(item(
+            t('settings.options.discordRPC.qrWaiting'),
+            t('settings.options.discordRPC.qrWaitingSubtitle'),
+            'TIMER',
+            [action('DISCORD_QR_CHECK')]
+        ));
+        items.push(item(
+            t('common.back'),
+            null,
+            'SKIP_PREVIOUS',
+            [action('DISCORD_QR_CANCEL'), { signalAction: { signal: 'POPUP_BACK' } }]
+        ));
+    } else if (status === 'success') {
+        items.push(overlayMessageRenderer(t('settings.options.discordRPC.qrSuccess', { username: extra || 'Discord' })));
+        items.push(item(
+            t('settings.options.discordRPC.qrDone'),
+            t('settings.options.discordRPC.qrDoneSubtitle'),
+            'CHECK_BOX',
+            [
+                { signalAction: { signal: 'POPUP_BACK' } },
+                action('DISCORD_ACCOUNT_SHOW', { update: true })
+            ]
+        ));
+        items.push(item(
+            t('common.back'),
+            null,
+            'SKIP_PREVIOUS',
+            [action('DISCORD_ACCOUNT_SHOW', { update: true }), { signalAction: { signal: 'POPUP_BACK' } }]
+        ));
+    } else if (status === 'expired') {
+        items.push(overlayMessageRenderer(t('settings.options.discordRPC.qrExpired')));
+        items.push(item(
+            t('settings.options.discordRPC.qrTryAgain'),
+            t('settings.options.discordRPC.qrTryAgainSubtitle'),
+            'SYSTEM_UPDATE',
+            [action('DISCORD_QR_RETRY')]
+        ));
+        items.push(item(t('common.back'), null, 'SKIP_PREVIOUS', [{ signalAction: { signal: 'POPUP_BACK' } }]));
+    } else {
+        items.push(overlayMessageRenderer(t('settings.options.discordRPC.qrFailed', { error: extra || 'Unknown error' })));
+        items.push(item(
+            t('settings.options.discordRPC.qrTryAgain'),
+            t('settings.options.discordRPC.qrTryAgainSubtitle'),
+            'SYSTEM_UPDATE',
+            [action('DISCORD_QR_RETRY')]
+        ));
+        items.push(item(t('common.back'), null, 'SKIP_PREVIOUS', [{ signalAction: { signal: 'POPUP_BACK' } }]));
+    }
+    showModal({
+        title: t('settings.options.discordRPC.accountTitle'),
+        subtitle: t('settings.options.discordRPC.qrTitleSubtitle')
+    }, overlayPanelItemListRenderer(items, 0), QR_MODAL_ID, !!update);
+}
+
+function handleQrResult(profile, qrUrlValue, state, result) {
+    if (qrCurrentState !== state) return;
+    if (result.status === 'pending') {
+        scheduleQrPoll(profile, qrUrlValue, state);
+        return;
+    }
+    qrCurrentState = null;
+    if (result.status === 'success') {
+        forcePublish();
+        showQrModal(profile, null, 'success', result.username, true);
+    } else if (result.status === 'expired') {
+        showQrModal(profile, null, 'expired', '', true);
+    } else {
+        showQrModal(profile, qrUrlValue, 'error', result.error, true);
+    }
+}
+
+function scheduleQrPoll(profile, qrUrlValue, state) {
+    if (qrCurrentState !== state) return;
+    qrPollTimer = setTimeout(() => {
+        qrPollTimer = null;
+        if (qrCurrentState !== state) return;
+        pollQrAuthorization(state).then((result) => {
+            handleQrResult(profile, qrUrlValue, state, result);
+        });
+    }, 1500);
+}
+
+function startQrConnect(profile) {
+    stopQrPolling();
+    qrProfile = profile;
+    beginQrAuthorization(profile.id, profile.name, getConfiguredApplicationId()).then((started) => {
+        qrCurrentState = started.state;
+        qrProfile = profile;
+        qrUrl = started.qrUrl;
+        showQrModal(profile, started.qrUrl, 'waiting', '', false);
+        scheduleQrPoll(profile, started.qrUrl, started.state);
+    }).catch(() => {
+        showToast(t('settings.options.discordRPC.connectFailedTitle'), t('settings.options.discordRPC.connectFailedSubtitle'));
+    });
+}
+
+export function cancelQrConnect() {
+    stopQrPolling();
+}
+
+export function retryQrConnect() {
+    const profile = qrProfile || getCachedProfile();
+    stopQrPolling();
+    if (profile) startQrConnect(profile);
+}
+
+export function checkQrNow() {
+    if (!qrCurrentState || !qrProfile) return;
+    if (qrPollTimer) {
+        clearTimeout(qrPollTimer);
+        qrPollTimer = null;
+    }
+    const state = qrCurrentState;
+    const profile = qrProfile;
+    const qrUrlValue = qrUrl;
+    pollQrAuthorization(state).then((result) => {
+        handleQrResult(profile, qrUrlValue, state, result);
     });
 }
 

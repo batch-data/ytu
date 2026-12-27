@@ -304,11 +304,22 @@
                     "profiles": "Each YouTube profile can be linked to its own Discord account. If the active YouTube profile has no linked Discord account, nothing is shown on Discord.",
                     "setup1": "1. Create an application at discord.com/developers/applications, copy its Application ID and enter it above.",
                     "redirect": "2. Add this redirect URI under OAuth2 > Redirects: {{uri}}",
-                    "redirectBoth": "Other redirect URIs, depending on where you use YouTube Unchanged: TizenBrew: http://localhost:8085/discord/oauth/callback • Tizen standalone: http://localhost:8100/discord/oauth/callback • Android TV / Mi Box S: https://www.youtube.com/tv",
-                    "setup2": "3. Under OAuth2, enable \"Public Client\". Under Games > Social SDK, submit the short form to unlock the sdk.social_layer_presence scope. 4. Press \"Connect Discord Account\", sign in to Discord in this browser and approve access. You will return to YouTube automatically. 5. In Discord, enable \"Share your detected activities with others\" under Activity Privacy.",
+                    "redirectBoth": "Other redirect URIs, depending on where you use YouTube Unchanged: TizenBrew: http://localhost:8085/discord/oauth/callback • Tizen standalone: http://localhost:8100/discord/oauth/callback • Android TV / Mi Box S: https://batch-data.github.io/ytu/oauth.html",
+                    "setup2": "3. Under OAuth2, enable \"Public Client\". Under Games > Social SDK, submit the short form to unlock the sdk.social_layer_presence scope. 4. Press \"Connect Discord Account\". On Tizen you will sign in to Discord in this browser; on Android TV / Mi Box S a QR code is shown - scan it with your phone and approve. 5. In Discord, enable \"Share your detected activities with others\" under Activity Privacy.",
                     "privacy": "Discord tokens are stored only on this TV in the YouTube Unchanged service, never in YouTube's website storage. Logging out revokes the authorization.",
                     "troubleshoot": "If the presence does not appear: make sure the video is actually playing, check that the linked Discord account belongs to the active YouTube profile, and turn on Activity Privacy > \"Share your detected activities with others\". Live streams show elapsed time only."
-                }
+                },
+                "qrTitleSubtitle": "Scan with your phone to sign in to Discord",
+                "qrScanMessage": "Scan this QR code with your phone's camera to open Discord and approve the login for the YouTube profile \"{{profile}}\".\n\nThis TV will connect automatically once you approve.",
+                "qrWaiting": "Waiting for approval...",
+                "qrWaitingSubtitle": "Press OK to check again now",
+                "qrSuccess": "Connected as {{username}}!",
+                "qrFailed": "Discord login failed: {{error}}",
+                "qrExpired": "This login link expired. Press OK for a new QR code.",
+                "qrDone": "Done",
+                "qrDoneSubtitle": "Open Discord Account",
+                "qrTryAgain": "Show a New QR Code",
+                "qrTryAgainSubtitle": "Try connecting Discord again"
             }
         },
         "ttSettings": {

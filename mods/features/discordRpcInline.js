@@ -12,6 +12,8 @@
 import sha256 from '../tiny-sha256.js';
 
 const INLINE_REDIRECT_URI = 'https://www.youtube.com/tv';
+const QR_HELPER_URL = 'https://batch-data.github.io/ytu/oauth.html';
+const RELAY_BASE = 'https://ntfy.sh';
 const ACCOUNTS_KEY = 'ytaf-discord-rpc-accounts-v1';
 const PENDING_KEY = 'ytaf-discord-rpc-pending-v1';
 const DISCORD_API = 'https://discord.com/api/v10';
@@ -178,6 +180,7 @@ export function startAuthorization(profileId, profileName, clientId) {
             profileId: profileId,
             profileName: profileName || '',
             clientId: clientId,
+            redirectUri: INLINE_REDIRECT_URI,
             createdAt: Date.now()
         });
         const url = AUTHORIZE_URL + '?' + encodeForm({
@@ -226,7 +229,7 @@ function exchangeCode(code, pending) {
         client_id: pending.clientId,
         grant_type: 'authorization_code',
         code: code,
-        redirect_uri: INLINE_REDIRECT_URI,
+        redirect_uri: pending.redirectUri || INLINE_REDIRECT_URI,
         code_verifier: pending.verifier
     });
     return fetchJson(TOKEN_URL, {
@@ -304,7 +307,82 @@ function inlinePromiseRefresh() {
 }
 
 export function getInlineRedirectUri() {
-    return INLINE_REDIRECT_URI;
+    return QR_HELPER_URL;
+}
+
+/**
+ * Starts the second-screen (phone QR) OAuth flow. The TV keeps the PKCE verifier;
+ * the helper page on GitHub Pages only relays the one-time authorization code via
+ * a random ntfy.sh topic.
+ */
+export function beginQrAuthorization(profileId, profileName, clientId) {
+    return new Promise((resolve) => {
+        const state = randomBase64Url(16);
+        const verifier = randomBase64Url(32);
+        const challenge = sha256Challenge(verifier);
+        savePending({
+            state: state,
+            verifier: verifier,
+            profileId: profileId,
+            profileName: profileName || '',
+            clientId: clientId,
+            challenge: challenge,
+            redirectUri: QR_HELPER_URL,
+            createdAt: Date.now()
+        });
+        const qrUrl = QR_HELPER_URL + '?' + encodeForm({
+            state: state,
+            challenge: challenge,
+            client_id: clientId
+        });
+        resolve({ qrUrl: qrUrl, state: state });
+    });
+}
+
+function relayTopic(state) {
+    return 'ytu-discord-' + state;
+}
+
+export function pollQrAuthorization(state) {
+    return new Promise((resolve) => {
+        const pending = loadPending();
+        if (!pending || pending.state !== state) return resolve({ status: 'expired' });
+        if (Date.now() - asNumber(pending.createdAt, 0) > PENDING_AUTH_TTL_MS) {
+            savePending(null);
+            return resolve({ status: 'expired' });
+        }
+        fetchJson(RELAY_BASE + '/' + relayTopic(state) + '/json?poll=1&since=all', {
+            method: 'GET',
+            credentials: 'omit',
+            cache: 'no-store'
+        }).then((result) => {
+            if (result.status !== 200 || !result.text) return resolve({ status: 'pending' });
+            const lines = result.text.split('\n');
+            let message = null;
+            for (let i = lines.length - 1; i >= 0; i--) {
+                const line = lines[i].replace(/^\s+|\s+$/g, '');
+                if (!line) continue;
+                const obj = safeParse(line);
+                if (obj && obj.event === 'message' && obj.message) {
+                    message = String(obj.message);
+                    break;
+                }
+            }
+            if (!message) return resolve({ status: 'pending' });
+            if (message.indexOf('ERR:') === 0) {
+                savePending(null);
+                return resolve({ status: 'error', error: message.substring(4) || 'access_denied' });
+            }
+            const latest = loadPending();
+            if (!latest || latest.state !== state) return resolve({ status: 'expired' });
+            savePending(null);
+            exchangeCode(message, latest).then((info) => {
+                resolve({ status: 'success', username: info.username, profileId: info.profileId });
+            }).catch((err) => {
+                resolve({ status: 'error', error: err && err.message ? err.message : 'Discord login failed' });
+            });
+        }).catch(() => resolve({ status: 'pending' }));
+    });
 }
 
 /* ---------------------------------------------------------------------------

@@ -16,7 +16,10 @@ import {
     showDiscordAboutModal,
     showDiscordConnectConfirm,
     confirmDiscordConnect,
-    logoutDiscordFromUI
+    logoutDiscordFromUI,
+    cancelQrConnect,
+    retryQrConnect,
+    checkQrNow
 } from './ui/discordRPCUI.js';
 
 export default function resolveCommand(cmd, _) {
@@ -350,6 +353,15 @@ function customAction(action, parameters) {
             break;
         case 'DISCORD_LOGOUT':
             logoutDiscordFromUI();
+            break;
+        case 'DISCORD_QR_CANCEL':
+            cancelQrConnect();
+            break;
+        case 'DISCORD_QR_RETRY':
+            retryQrConnect();
+            break;
+        case 'DISCORD_QR_CHECK':
+            checkQrNow();
             break;
         case 'SCREEN_OFF':
             for (const child of document.body.children) {

@@ -31,7 +31,7 @@ Download from the [v2.0.3-ytu release](https://github.com/batch-data/ytu/release
 This is patched TizenTube Cobalt with YouTube Unchanged branding, loading this fork's `dist/userScript.js` via jsDelivr. It includes in-page Discord Rich Presence (no local service needed).
 
 1. Uninstall the official TizenTube Cobalt (different signing key; its app data is not kept).
-2. In your Discord application → OAuth2 → Redirects, add **`https://www.youtube.com/tv`**.
+2. In your Discord application → OAuth2 → Redirects, add **`https://batch-data.github.io/ytu/oauth.html`**.
 3. Install the APK on the Mi Box S.
 4. Open **YouTube Unchanged → Settings → Discord Rich Presence → Discord Account → Connect Discord Account** and log in with Discord.
 
