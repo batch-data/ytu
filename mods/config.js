@@ -1,4 +1,7 @@
 const CONFIG_KEY = 'ytaf-configuration';
+// Android TV Cobalt devices such as the Mi Box S are much slower than Tizen TVs.
+// Keep the heavier hover-preview feature off by default there (still re-enableable in settings).
+const IS_ANDROID_TV_COBALT = !!(window.h5vcc && window.h5vcc.tizentube) && /Android/i.test(navigator.userAgent || '');
 // Discord application created for this personal YouTube Unchanged build.
 // Can still be overridden from Settings > Discord Rich Presence > Discord Application ID.
 export const defaultDiscordApplicationId = '1586714155044306966';
@@ -44,7 +47,7 @@ const defaultConfig = {
   enablePatchingVideoPlayer: true,
   enableMPButton: true,
   enableSwapMPWithPIP: false,
-  enablePreviews: true,
+  enablePreviews: IS_ANDROID_TV_COBALT ? false : true,
   enableHideWatchedVideos: false,
   hideWatchedVideosThreshold: 80,
   hideWatchedVideosPages: [],
