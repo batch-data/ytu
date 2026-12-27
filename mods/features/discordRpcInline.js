@@ -399,6 +399,10 @@ function InlineGateway(listener) {
     this.sequence = 0;
     this.preferredStatus = 'online';
     this.otherSessionStatus = null;
+    this.otherSessionClient = null;
+    this.otherSessionOs = null;
+    this.activeIdentifyClient = null;
+    this.ownSessionIds = new Set();
     this.onlyWhenOnlineElsewhere = true;
     this.heartbeatAck = true;
     this.heartbeatFirstTimer = null;
@@ -459,6 +463,10 @@ InlineGateway.prototype.disconnect = function () {
     this.sequence = 0;
     this.preferredStatus = 'online';
     this.otherSessionStatus = null;
+    this.otherSessionClient = null;
+    this.otherSessionOs = null;
+    this.activeIdentifyClient = null;
+    this.ownSessionIds = new Set();
     this.failedConnects = 0;
     this.refused = false;
     this.ready = false;
@@ -516,7 +524,9 @@ InlineGateway.prototype.handleMessage = function (text) {
 
 InlineGateway.prototype.handleDispatch = function (type, data) {
     if (type === 'SESSIONS_REPLACE') {
-        if (this.updateSessions(data) && this.listener.onStatusChanged) this.listener.onStatusChanged();
+        const changed = this.updateSessions(data);
+        if (this.maybeSwitchIdentity()) return;
+        if (changed && this.listener.onStatusChanged) this.listener.onStatusChanged();
         return;
     }
     if (type === 'USER_SETTINGS_UPDATE') {
@@ -525,10 +535,14 @@ InlineGateway.prototype.handleDispatch = function (type, data) {
     }
     if (type === 'READY' && data) {
         this.sessionId = data.session_id || null;
+        if (this.sessionId) this.ownSessionIds.add(this.sessionId);
         this.resumeUrl = data.resume_gateway_url || null;
         this.otherSessionStatus = null;
+        this.otherSessionClient = null;
+        this.otherSessionOs = null;
         if (data.user_settings) this.updateStatus(data.user_settings);
         if (Array.isArray(data.sessions)) this.updateSessions(data.sessions);
+        if (this.maybeSwitchIdentity()) return;
     } else if (type !== 'RESUMED') {
         return;
     }
@@ -557,22 +571,91 @@ function gatewayStatusRank(status) {
 InlineGateway.prototype.updateSessions = function (sessions) {
     if (!Array.isArray(sessions)) return false;
     let best = null;
+    let bestClient = null;
+    let bestOs = null;
     let bestRank = 0;
     for (let i = 0; i < sessions.length; i++) {
         const session = sessions[i];
         if (!session) continue;
         const sid = asString(session.session_id);
         if (!sid || sid === 'all') continue;
-        if (this.sessionId && sid === this.sessionId) continue;
+        if ((this.sessionId && sid === this.sessionId) || this.ownSessionIds.has(sid)) continue;
         const status = asString(session.status);
         const rank = gatewayStatusRank(status);
         if (rank > bestRank) {
             bestRank = rank;
             best = status;
+            const ci = session.client_info || {};
+            bestClient = asString(ci.client) || null;
+            bestOs = asString(ci.os) || null;
         }
     }
-    if (best === this.otherSessionStatus) return false;
+    if (best === this.otherSessionStatus && bestClient === this.otherSessionClient && bestOs === this.otherSessionOs) return false;
     this.otherSessionStatus = best;
+    this.otherSessionClient = bestClient;
+    this.otherSessionOs = bestOs;
+    return true;
+};
+
+function gatewayOsProp(os) {
+    if (os === 'osx') return 'Mac OS X';
+    if (os === 'windows') return 'Windows';
+    if (os === 'linux') return 'Linux';
+    if (os === 'ios') return 'iOS';
+    if (os === 'android') return 'Android';
+    if (os === 'playstation') return 'Playstation';
+    if (os === 'xbox') return 'Xbox';
+    return 'Unknown';
+}
+
+InlineGateway.prototype.mirrorProfile = function () {
+    if (!this.otherSessionStatus) return null;
+    const client = this.otherSessionClient || '';
+    let os = this.otherSessionOs || '';
+    if (client === 'desktop') {
+        if (os !== 'osx' && os !== 'windows' && os !== 'linux') os = 'windows';
+        return { client: 'desktop', os: os, propOs: gatewayOsProp(os), browser: 'Discord Client' };
+    }
+    if (client === 'mobile') {
+        if (os === 'ios') return { client: 'mobile', os: 'ios', propOs: 'iOS', browser: 'Discord iOS' };
+        return { client: 'mobile', os: 'android', propOs: 'Android', browser: 'Discord Android' };
+    }
+    if (client === 'vr') return { client: 'vr', os: 'android', propOs: 'Android', browser: 'Discord VR' };
+    if (client === 'embedded') {
+        if (!os) os = 'playstation';
+        return { client: 'embedded', os: os, propOs: gatewayOsProp(os), browser: 'Discord Embedded' };
+    }
+    if (client === 'web') {
+        if (!os) os = 'windows';
+        return { client: 'web', os: os, propOs: gatewayOsProp(os), browser: 'Chrome' };
+    }
+    return null;
+};
+
+InlineGateway.prototype.identifyProfile = function () {
+    return this.mirrorProfile() || { client: 'web', os: 'android', propOs: 'Android', browser: 'YouTube Unchanged' };
+};
+
+InlineGateway.prototype.restartForIdentity = function () {
+    this.cancelHeartbeat();
+    this.cancelReconnect();
+    this.ready = false;
+    this.sessionId = null;
+    this.resumeUrl = null;
+    this.sequence = 0;
+    const old = this.socket;
+    this.socket = null;
+    if (old) { try { old.close(CLOSE_NORMAL); } catch (e) { } }
+    const token = this.token;
+    if (token) this.connect(token);
+};
+
+InlineGateway.prototype.maybeSwitchIdentity = function () {
+    const mirror = this.mirrorProfile();
+    if (!mirror) return false;
+    if (mirror.client === this.activeIdentifyClient) return false;
+    if (!this.token || !this.socket) return false;
+    this.restartForIdentity();
     return true;
 };
 
@@ -582,10 +665,12 @@ InlineGateway.prototype.sendHeartbeat = function () {
 };
 
 InlineGateway.prototype.sendIdentify = function () {
+    const profile = this.identifyProfile();
+    this.activeIdentifyClient = profile.client;
     this.sendOpcode(OPCODE_IDENTIFY, {
         token: this.token,
         intents: 0,
-        properties: { os: 'Android', browser: 'YouTube Unchanged', device: 'Android TV' },
+        properties: { os: profile.propOs, browser: profile.browser, device: 'YouTube Unchanged' },
         compress: false
     });
 };

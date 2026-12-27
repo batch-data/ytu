@@ -50897,6 +50897,10 @@ function DiscordGateway(listener) {
   this.sequence = 0;
   this.preferredStatus = 'online';
   this.otherSessionStatus = null;
+  this.otherSessionClient = null;
+  this.otherSessionOs = null;
+  this.activeIdentifyClient = null;
+  this.ownSessionIds = {};
   this.onlyWhenOnlineElsewhere = true;
   this.heartbeatAck = true;
   this.heartbeatFirstTimer = null;
@@ -50956,6 +50960,10 @@ DiscordGateway.prototype.disconnect = function () {
   this.sequence = 0;
   this.preferredStatus = 'online';
   this.otherSessionStatus = null;
+  this.otherSessionClient = null;
+  this.otherSessionOs = null;
+  this.activeIdentifyClient = null;
+  this.ownSessionIds = {};
   this.failedConnects = 0;
   this.refused = false;
   this.ready = false;
@@ -51014,7 +51022,9 @@ DiscordGateway.prototype.handleMessage = function (text) {
 };
 DiscordGateway.prototype.handleDispatch = function (type, data) {
   if (type === 'SESSIONS_REPLACE') {
-    if (this.updateSessions(data) && this.listener.onStatusChanged) this.listener.onStatusChanged();
+    var sessionsChanged = this.updateSessions(data);
+    if (this.maybeSwitchIdentity()) return;
+    if (sessionsChanged && this.listener.onStatusChanged) this.listener.onStatusChanged();
     return;
   }
   if (type === 'USER_SETTINGS_UPDATE') {
@@ -51026,10 +51036,14 @@ DiscordGateway.prototype.handleDispatch = function (type, data) {
   }
   if (type === 'READY' && data) {
     this.sessionId = data.session_id || null;
+    if (this.sessionId) this.ownSessionIds[this.sessionId] = true;
     this.resumeUrl = data.resume_gateway_url || null;
     this.otherSessionStatus = null;
+    this.otherSessionClient = null;
+    this.otherSessionOs = null;
     if (data.user_settings) this.updateStatus(data.user_settings);
     if (Array.isArray(data.sessions)) this.updateSessions(data.sessions);
+    if (this.maybeSwitchIdentity()) return;
   } else if (type !== 'RESUMED') {
     return;
   }
@@ -51057,22 +51071,126 @@ function gatewayStatusRank(status) {
 DiscordGateway.prototype.updateSessions = function (sessions) {
   if (!Array.isArray(sessions)) return false;
   var best = null;
+  var bestClient = null;
+  var bestOs = null;
   var bestRank = 0;
   for (var i = 0; i < sessions.length; i++) {
     var session = sessions[i];
     if (!session) continue;
     var sid = asString(session.session_id);
     if (!sid || sid === 'all') continue;
-    if (this.sessionId && sid === this.sessionId) continue;
+    if (this.sessionId && sid === this.sessionId || this.ownSessionIds[sid]) continue;
     var status = asString(session.status);
     var rank = gatewayStatusRank(status);
     if (rank > bestRank) {
       bestRank = rank;
       best = status;
+      var ci = session.client_info || {};
+      bestClient = asString(ci.client) || null;
+      bestOs = asString(ci.os) || null;
     }
   }
-  if (best === this.otherSessionStatus) return false;
+  if (best === this.otherSessionStatus && bestClient === this.otherSessionClient && bestOs === this.otherSessionOs) return false;
   this.otherSessionStatus = best;
+  this.otherSessionClient = bestClient;
+  this.otherSessionOs = bestOs;
+  return true;
+};
+function gatewayOsProp(os) {
+  if (os === 'osx') return 'Mac OS X';
+  if (os === 'windows') return 'Windows';
+  if (os === 'linux') return 'Linux';
+  if (os === 'ios') return 'iOS';
+  if (os === 'android') return 'Android';
+  if (os === 'playstation') return 'Playstation';
+  if (os === 'xbox') return 'Xbox';
+  return 'Unknown';
+}
+DiscordGateway.prototype.mirrorProfile = function () {
+  if (!this.otherSessionStatus) return null;
+  var client = this.otherSessionClient || '';
+  var os = this.otherSessionOs || '';
+  if (client === 'desktop') {
+    if (os !== 'osx' && os !== 'windows' && os !== 'linux') os = 'windows';
+    return {
+      client: 'desktop',
+      os: os,
+      propOs: gatewayOsProp(os),
+      browser: 'Discord Client'
+    };
+  }
+  if (client === 'mobile') {
+    if (os === 'ios') return {
+      client: 'mobile',
+      os: 'ios',
+      propOs: 'iOS',
+      browser: 'Discord iOS'
+    };
+    return {
+      client: 'mobile',
+      os: 'android',
+      propOs: 'Android',
+      browser: 'Discord Android'
+    };
+  }
+  if (client === 'vr') return {
+    client: 'vr',
+    os: 'android',
+    propOs: 'Android',
+    browser: 'Discord VR'
+  };
+  if (client === 'embedded') {
+    if (!os) os = 'playstation';
+    return {
+      client: 'embedded',
+      os: os,
+      propOs: gatewayOsProp(os),
+      browser: 'Discord Embedded'
+    };
+  }
+  if (client === 'web') {
+    if (!os) os = 'windows';
+    return {
+      client: 'web',
+      os: os,
+      propOs: gatewayOsProp(os),
+      browser: 'Chrome'
+    };
+  }
+  return null;
+};
+DiscordGateway.prototype.identifyProfile = function () {
+  return this.mirrorProfile() || {
+    client: 'web',
+    os: 'android',
+    propOs: 'Android',
+    browser: 'YouTube Unchanged'
+  };
+};
+DiscordGateway.prototype.restartForIdentity = function () {
+  this.cancelHeartbeat();
+  this.cancelReconnect();
+  this.ready = false;
+  this.sessionId = null;
+  this.resumeUrl = null;
+  this.sequence = 0;
+  var old = this.socket;
+  this.socket = null;
+  if (old) {
+    try {
+      old.close(CLOSE_NORMAL);
+    } catch (e) {}
+  }
+  var token = this.token;
+  if (token) this.connect(token);
+};
+DiscordGateway.prototype.maybeSwitchIdentity = function () {
+  var mirror = this.mirrorProfile();
+  if (!mirror) return false;
+  if (mirror.client === this.activeIdentifyClient) return false;
+  if (!this.token || !this.socket) return false;
+  logDebug('Switching Discord session platform to ' + mirror.client + '/' + mirror.os);
+  this.restartForIdentity();
   return true;
 };
 DiscordGateway.prototype.sendHeartbeat = function () {
@@ -51080,13 +51198,16 @@ DiscordGateway.prototype.sendHeartbeat = function () {
   this.sendOpcode(OPCODE_HEARTBEAT, this.sequence > 0 ? this.sequence : null);
 };
 DiscordGateway.prototype.sendIdentify = function () {
+  var profile = this.identifyProfile();
+  this.activeIdentifyClient = profile.client;
+  logDebug('Gateway identify platform ' + profile.client + '/' + profile.os + ' (browser ' + profile.browser + ')');
   this.sendOpcode(OPCODE_IDENTIFY, {
     token: this.token,
     intents: 0,
     properties: {
-      os: 'Linux',
-      browser: 'YouTube Unchanged',
-      device: 'Tizen'
+      os: profile.propOs,
+      browser: profile.browser,
+      device: 'YouTube Unchanged'
     },
     compress: false
   });
