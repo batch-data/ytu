@@ -206,19 +206,30 @@ function requestInnertubeAccounts(mappings, path) {
 function resolveActiveProfile(refreshName) {
     return new Promise((resolve) => {
         const mappings = getMappings();
-        if (!mappings) return resolve(null);
+        if (!mappings) {
+            console.warn('[YTU debug] no mappings, _yttv=' + (typeof window._yttv) + ' keys=' + (window._yttv ? Object.keys(window._yttv).join(',') : ''));
+            return resolve(null);
+        }
         const identityService = mappings.get('CurrentIdentityService');
-        if (!identityService || typeof identityService.get !== 'function') return resolve(null);
+        if (!identityService || typeof identityService.get !== 'function') {
+            console.warn('[YTU debug] no CurrentIdentityService, has=' + !!identityService);
+            return resolve(null);
+        }
 
         let identityPromise;
         try {
             identityPromise = identityService.get();
         } catch (e) {
+            console.warn('[YTU debug] identityService.get threw ' + e);
             return resolve(null);
         }
         withTimeout(identityPromise, 5000, null).then((identity) => {
-            if (!identity) return resolve(null);
+            if (!identity) {
+                console.warn('[YTU debug] identity is null');
+                return resolve(null);
+            }
             const rawId = identity.effectiveObfuscatedGaiaId || identity.ownerObfuscatedGaiaId;
+            console.warn('[YTU debug] identity keys=' + Object.keys(identity).join(',') + ' effective=' + identity.effectiveObfuscatedGaiaId + ' owner=' + identity.ownerObfuscatedGaiaId + ' type=' + identity.identityType);
             if (rawId === undefined || rawId === null || String(rawId) === '') return resolve(null);
             const id = String(rawId);
 
