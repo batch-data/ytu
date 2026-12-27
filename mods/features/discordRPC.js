@@ -218,7 +218,17 @@ function resolveActiveProfile(refreshName) {
         const identityService = mappings.get('CurrentIdentityService');
         const hasGet = !!(identityService && typeof identityService.get === 'function');
         if (!hasGet) {
-            setProfileDebug({ stage: 'no-identity-service', has: !!identityService, type: typeof identityService });
+            const info = { stage: 'no-identity-service', has: !!identityService, type: typeof identityService };
+            try {
+                info.getType = typeof identityService.get;
+                info.ownKeys = Object.keys(identityService).slice(0, 30);
+                const proto = Object.getPrototypeOf(identityService);
+                info.protoKeys = proto ? Object.getOwnPropertyNames(proto).slice(0, 40) : null;
+                info.ctorName = identityService.constructor && identityService.constructor.name;
+                const forIn = []; for (const k in identityService) forIn.push(k);
+                info.forIn = forIn.slice(0, 30);
+            } catch (e) { info.inspectError = String(e); }
+            setProfileDebug(info);
             return resolve(null);
         }
 
